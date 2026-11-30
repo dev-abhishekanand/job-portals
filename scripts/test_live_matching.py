@@ -17,6 +17,9 @@ from discovery.custom_career_site import fetch_jobs as fetch_custom_career_site_
 from discovery.amazon import fetch_jobs as fetch_amazon_jobs
 from discovery.atlassian import fetch_jobs as fetch_atlassian_jobs
 from discovery.eightfold import fetch_jobs as fetch_eightfold_jobs
+from discovery.oracle import fetch_jobs as fetch_oracle_jobs
+from discovery.teamtailor import fetch_jobs as fetch_teamtailor_jobs
+from discovery.jibe import fetch_jobs as fetch_jibe_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
 from tracking.store import JobTracker, DEFAULT_DB_PATH
@@ -46,6 +49,12 @@ def fetch_company_jobs(company):
         return fetch_atlassian_jobs(company.get("career_url", ""), name)
     if ats == "eightfold":
         return fetch_eightfold_jobs(board_slug, name)
+    if ats == "oracle":
+        return fetch_oracle_jobs(board_slug, name)
+    if ats == "teamtailor":
+        return fetch_teamtailor_jobs(board_slug, name)
+    if ats == "jibe":
+        return fetch_jibe_jobs(board_slug, name)
     if ats in ("customcareersite", "custom_career_site", "ownsite"):
         career_url = company.get("career_url", "").strip() or board_slug
         return fetch_custom_career_site_jobs(career_url, name)
