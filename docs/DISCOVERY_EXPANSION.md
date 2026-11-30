@@ -73,14 +73,12 @@ A page being reachable does not mean its job data is extractable. Many employer-
 
 ### Direct company career pages added as candidates
 
-The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other six are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
+The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other five are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
 
 - Amazon — dedicated JSON feed adapter; https://www.amazon.jobs/en/search?country%5B%5D=IND
 - Apple — https://jobs.apple.com/en-in/search?location=india-INDC
-- Atlassian — https://www.atlassian.com/company/careers/all-jobs
 - Google — https://www.google.com/about/careers/applications/jobs/results/?location=India
 - Intuit — https://jobs.intuit.com/
-- Microsoft — https://apply.careers.microsoft.com/careers
 - Optum / UnitedHealth Group — https://careers.unitedhealthgroup.com/search-jobs
 - Synopsys — https://careers.synopsys.com/
 
@@ -127,7 +125,6 @@ The endpoint and its pagination quirks were cross-checked against public, recent
 
 The research surfaced additional employer-specific systems worth implementing as separate connectors rather than pretending they are generic JSON-LD sites:
 
-- Microsoft: Eightfold public search endpoint on its careers host.
 - Apple: server-rendered results with a client-side hydration payload; a documented search POST requires a CSRF token, so do not treat it as a simple anonymous JSON API.
 - Google: internal RPC endpoint; higher maintenance risk than a stable public API.
 - Intuit: employer-owned search site; endpoint needs inspection before an adapter is added.
@@ -145,3 +142,16 @@ Atlassian's employer-owned careers page calls a public JSON listings endpoint:
 - The listing feed does not reliably provide full job descriptions or a true publication date, so skill/experience matching may be less precise than on feeds with full descriptions.
 
 This endpoint and response shape were checked against a public provider implementation that identifies it as the same feed used by Atlassian's own career page. Verify it locally before relying on it.
+
+
+### Dedicated custom-system adapter: Microsoft Eightfold
+
+Microsoft's employer-owned careers portal uses the Eightfold PCSX search service. The adapter uses the public endpoints called by the careers experience:
+
+- `GET https://apply.careers.microsoft.com/api/pcsx/search`
+- Query includes `domain=microsoft.com`, `location=India`, `start` and `sort_by=timestamp`.
+- The public search feed returns 10 positions per page.
+- The adapter pages the India results and fetches each position's public `/api/pcsx/position_details` record (up to 200 details per scan) for the job description.
+- It retains the career-site position URL, location, workplace type and available publication timestamp.
+
+The PCSX routes are not a general supported third-party API contract; they are the public unauthenticated endpoints used by the employer's own career site. The endpoint pattern, pagination and details route were cross-checked against public live-tested references. Rate limits or site changes may affect it, so run the local verifier before relying on it.
