@@ -1,0 +1,33 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Personal configuration and credentials
+.env
+.env.*
+!.env.example
+config/profile.json
+credentials.json
+token.json
+*service-account*.json
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
