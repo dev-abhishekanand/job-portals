@@ -154,6 +154,10 @@ class JobTracker:
                     applied_at TEXT,
                     follow_up_date TEXT,
                     notes TEXT NOT NULL DEFAULT '',
+                    applied_via TEXT NOT NULL DEFAULT '',
+                    application_id TEXT NOT NULL DEFAULT '',
+                    recruiter TEXT NOT NULL DEFAULT '',
+                    resume_version TEXT NOT NULL DEFAULT '',
                     FOREIGN KEY(identity_key) REFERENCES jobs(identity_key)
                         ON DELETE CASCADE
                 );
@@ -172,6 +176,22 @@ class JobTracker:
                 if column not in columns:
                     connection.execute(
                         f"ALTER TABLE jobs ADD COLUMN {column} {declaration}"
+                    )
+
+            event_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(application_events)"
+                )
+            }
+            for column, declaration in (
+                ("applied_via", "TEXT NOT NULL DEFAULT ''"),
+                ("application_id", "TEXT NOT NULL DEFAULT ''"),
+                ("recruiter", "TEXT NOT NULL DEFAULT ''"),
+                ("resume_version", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if column not in event_columns:
+                    connection.execute(
+                        f"ALTER TABLE application_events ADD COLUMN {column} {declaration}"
                     )
 
     def record_scan(
@@ -421,11 +441,18 @@ class JobTracker:
             connection.execute(
                 """INSERT INTO application_events (
                     event_id, identity_key, status, changed_at, applied_at,
-                    follow_up_date, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (str(uuid4()), row["identity_key"], status, utc_now(),
-                 applied_at if applied_at is not None else row["applied_at"],
-                 new_follow_up, new_notes),
+                    follow_up_date, notes, applied_via, application_id,
+                    recruiter, resume_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    str(uuid4()), row["identity_key"], status, utc_now(),
+                    applied_at if applied_at is not None else row["applied_at"],
+                    new_follow_up, new_notes,
+                    applied_via if applied_via is not None else row["applied_via"],
+                    application_id if application_id is not None else row["application_id"],
+                    recruiter if recruiter is not None else row["recruiter"],
+                    resume_version if resume_version is not None else row["resume_version"],
+                ),
             )
         return True
 
@@ -453,7 +480,8 @@ class JobTracker:
             if not job:
                 return []
             rows = connection.execute(
-                """SELECT status, changed_at, applied_at, follow_up_date, notes
+                """SELECT status, changed_at, applied_at, follow_up_date, notes,
+                          applied_via, application_id, recruiter, resume_version
                    FROM application_events WHERE identity_key = ?
                    ORDER BY changed_at ASC""",
                 (job["identity_key"],),
