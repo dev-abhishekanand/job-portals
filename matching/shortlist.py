@@ -1,29 +1,15 @@
 """Rank a small, explainable daily review queue from saved job matches."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date
+
+from matching.freshness import is_job_fresh, parse_publication_date
 
 
 FRONTEND_TERMS = (
     "frontend", "front end", "react", "next.js", "next js",
     "javascript", "typescript", "ui developer", "ui engineer",
 )
-
-
-def _parse_date(value):
-    if not value:
-        return None
-    text = str(value).strip()
-    if not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-        return parsed.date()
-    except ValueError:
-        try:
-            return date.fromisoformat(text[:10])
-        except ValueError:
-            return None
 
 
 def _normal(value):
@@ -73,24 +59,11 @@ def _location_points(location, preferred_locations):
 def _freshness_points(job, today):
     published = _parse_date(job.get("published_at"))
     first_seen = _parse_date(job.get("first_seen_at"))
-    effective = published or first_seen
-    if effective is None:
+    if published is None:
         return 0, "Posting date unavailable"
-    age = max(0, (today - effective).days)
-    if age <= 3:
-        points = 5
-    elif age <= 7:
-        points = 4
-    elif age <= 14:
-        points = 3
-    elif age <= 30:
-        points = 2
-    elif age <= 60:
-        points = 1
-    else:
-        points = 0
-    label = "Posting date" if published else "First discovered"
-    return points, f"{label}: {age} day(s) ago"
+    age = (today - published).days
+    points = 5 if age <= 3 else 4
+    return points, f"Posted {age} day(s) ago"
 
 
 def build_daily_shortlist(jobs, profile=None, limit=12, today=None):
@@ -102,13 +75,16 @@ def build_daily_shortlist(jobs, profile=None, limit=12, today=None):
     profile = profile if isinstance(profile, dict) else {}
     target_roles = profile.get("target_roles", [])
     preferred_locations = profile.get("preferred_locations", [])
-    today = today or datetime.now(timezone.utc).date()
+    today = today or date.today()
     ranked = []
 
     for job in jobs:
         if job.get("match_status") not in ("strong", "potential"):
             continue
         if job.get("application_status", "not_applied") != "not_applied":
+            continue
+        # A first-seen timestamp is not proof of when the employer posted it.
+        if not is_job_fresh(job, today=today):
             continue
 
         title_points, title_reason = _title_points(job.get("title"), target_roles)
