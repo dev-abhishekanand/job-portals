@@ -51,3 +51,59 @@ python scripts\\test_live_matching.py
 ```
 
 The scanner only uses active registry rows and preserves original employer application URLs. Failed boards are reported individually. Do not interpret a zero-job result as proof that the company has no jobs unless its board verification succeeded.
+
+
+## Employer-owned custom career sites
+
+A new best-effort connector, `discovery/custom_career_site.py`, handles employer-owned career sites that are not represented by the six hosted ATS connectors.
+
+### What it can extract
+
+- Schema.org `JobPosting` JSON-LD embedded in a careers page or job-detail page.
+- Job-detail links found on the employer's careers page, constrained to the same site.
+- Job URLs discovered in a public sitemap.
+- Title, description, job identifier, location, employment type and date posted.
+- Remote work when the structured data explicitly declares `TELECOMMUTE` or the location itself says Remote.
+
+The connector uses Python's standard library only. It makes public GET requests, uses a conservative request delay, caps the number of job pages per company, and does not execute JavaScript, log in, bypass anti-bot controls or submit applications.
+
+### Important limitation
+
+A page being reachable does not mean its job data is extractable. Many employer-owned sites load listings from a proprietary JSON endpoint or render the data client-side without JobPosting JSON-LD. Those sites need a separate, inspected adapter. The verifier deliberately reports a page with no structured postings as **not verified for extraction** rather than treating HTTP success as a successful job feed.
+
+### Direct company career pages added as candidates
+
+The following employer-owned career pages were added with `active=false`. They are intentionally disabled until local verification confirms that the public page exposes usable JobPosting structured data:
+
+- Amazon — https://www.amazon.jobs/en/search?base_query=&loc_query=India
+- Apple — https://jobs.apple.com/en-in/search?location=india-INDC
+- Atlassian — https://www.atlassian.com/company/careers/all-jobs
+- Google — https://www.google.com/about/careers/applications/jobs/results/?location=India
+- Intuit — https://jobs.intuit.com/
+- Microsoft — https://apply.careers.microsoft.com/careers
+- Optum / UnitedHealth Group — https://careers.unitedhealthgroup.com/search-jobs
+- Synopsys — https://careers.synopsys.com/
+
+These are direct career pages, not third-party job aggregators. The company list and classification as employer-owned sites were cross-checked against a public India technology-company career directory updated 23 November 2026. Official pages were opened where accessible. This is source discovery evidence, not proof that every page is compatible with the generic JSON-LD extractor.
+
+### Verify and activate
+
+Run:
+
+```cmd
+python scripts\verify_company_registry.py
+```
+
+For each CustomCareerSite candidate:
+
+- **SUCCESS with jobs returned**: the connector extracted structured postings; change that row's `active` field to `true` if you want it included in scans.
+- **Career page reachable, no JobPosting JSON-LD**: leave it inactive. It needs a dedicated adapter for its own public JSON endpoint or HTML structure.
+- **HTTP/network failure**: leave it inactive and retry later; do not treat it as an empty vacancy feed.
+
+Then run the usual local scanner:
+
+```cmd
+python scripts\test_live_matching.py
+```
+
+The generic connector is a foundation for custom-site support, not a universal scraper. The next adapters should be built from live inspection of each site's own public network responses, starting with sites that expose a stable unauthenticated JSON feed. Do not add guessed API URLs or bypass access controls.
