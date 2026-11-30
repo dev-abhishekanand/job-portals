@@ -11,6 +11,7 @@ from discovery.ashby import fetch_jobs as fetch_ashby
 from discovery.smartrecruiters import verify_company as verify_smartrecruiters
 from discovery.workable import fetch_jobs as fetch_workable
 from discovery.workday import verify_company as verify_workday
+from discovery.custom_career_site import verify_company as verify_custom_career_site
 
 
 def main():
@@ -38,6 +39,9 @@ def main():
                 count = verify_smartrecruiters(slug)
             elif ats == "workday":
                 count = verify_workday(slug)
+            elif ats in ("customcareersite", "custom_career_site", "ownsite"):
+                career_url = company.get("career_url", "").strip() or slug
+                count = verify_custom_career_site(career_url)
             elif ats in connectors:
                 count = len(connectors[ats](slug, name))
             else:
