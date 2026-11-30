@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from tracking.store import APPLICATION_STATUSES, JobTracker
+from scripts.scan_monitor import read_scan_log_tail, read_scan_status, scan_is_active
 
 
 def esc(value):
@@ -36,6 +37,9 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
     recent_scans = tracker.recent_scan_runs(5)
     follow_ups = tracker.upcoming_follow_ups(14)
     new_matches = tracker.new_matches(1)
+    scan_status = read_scan_status()
+    scan_log = read_scan_log_tail()
+    scan_running = scan_is_active(scan_status)
     strong_count = sum(1 for job in all_jobs if job["match_status"] == "strong")
     potential_count = sum(1 for job in all_jobs if job["match_status"] == "potential")
     if status != "all" and status not in APPLICATION_STATUSES:
@@ -173,7 +177,7 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
     )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>My Job Tracker</title>
+<meta name="referrer" content="no-referrer">{'<meta http-equiv="refresh" content="8">' if scan_running else ''}<title>My Job Tracker</title>
 <style>
 :root{{--bg:#f4f6fa;--panel:#fff;--ink:#182230;--muted:#657184;--line:#e3e8ef;--accent:#315eea}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}}
@@ -197,7 +201,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .panel h2{{margin:0 0 12px;font-size:17px}}.add-form{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.add-form .wide{{grid-column:1/-1}}
 .notice{{color:var(--muted);font-size:12px;margin:14px 0}}
 .scan-panel{{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #cdd9ff;border-radius:12px;padding:18px;margin:18px 0}}
-.scan-panel h2{{margin:0;font-size:17px}}.scan-panel p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
+.scan-panel h2{{margin:0;font-size:17px}}.scan-panel button:disabled{{opacity:.55;cursor:not-allowed}}.scan-output{{margin:-6px 0 18px}}.scan-output pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#101827;color:#e5edf8;padding:12px;border-radius:8px;font-size:12px}}.scan-panel p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
 .secondary{{background:#475569}}.inline-action{{margin-top:8px}}.inline-action button{{padding:7px 9px;font-size:11px}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
 @media(max-width:480px){{.stats{{grid-template-columns:repeat(2,1fr)}}main{{padding:0 12px}}header{{padding:20px}}.add-form{{grid-template-columns:1fr}}.add-form .wide{{grid-column:auto}}}}
 </style></head><body>
@@ -212,10 +216,12 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <div class="stat"><span>Follow-ups due</span><strong>{dashboard["due_follow_ups"]}</strong></div>
 </section>
 <section class="scan-panel">
-  <div><h2>Daily job discovery</h2><p>Click once to open a separate Command Prompt window and run the live scanner. Keep that window open to see progress.</p></div>
-  <form method="post" action="/scan"><input type="hidden" name="token" value="{esc(token)}"><button type="submit">Run job scanner in Command Prompt</button></form>
+  <div><h2>Daily job discovery</h2><p>Scanner status: <b>{esc(scan_status.get("state", "idle").replace("_", " ").title())}</b> · {esc(scan_status.get("updated_at") or "No scan started yet")}</p>
+  <p>{esc(scan_status.get("message") or "Start a scan to refresh your job matches.")}</p></div>
+  <form method="post" action="/scan"><input type="hidden" name="token" value="{esc(token)}"><button type="submit" {"disabled" if scan_running else ""}>{"Scan already running" if scan_running else "Run job scanner in Command Prompt"}</button></form>
   <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
 </section>
+<section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
 <select name="status">{status_options}</select><select name="match">{match_options}</select><button type="submit">Filter</button>
@@ -307,8 +313,10 @@ def create_handler(tracker, token):
                 if self.path == "/scan":
                     if sys.platform != "win32":
                         raise RuntimeError("The one-click Command Prompt scanner launcher is currently supported on Windows.")
+                    if scan_is_active(read_scan_status()):
+                        raise RuntimeError("A job scan is already running. Wait for it to finish.")
                     command = "call " + subprocess.list2cmdline([
-                        sys.executable, str(PROJECT_ROOT / "scripts" / "test_live_matching.py")
+                        sys.executable, str(PROJECT_ROOT / "scripts" / "run_dashboard_scan.py")
                     ])
                     subprocess.Popen(
                         ["cmd.exe", "/k", command],
