@@ -72,10 +72,10 @@ def main():
 
     if not profile_path.exists():
         print("ERROR: config/profile.json was not found.")
-        return
+        raise SystemExit(1)
     if not registry_path.exists():
         print("ERROR: config/companies.csv was not found.")
-        return
+        raise SystemExit(1)
 
     with profile_path.open("r", encoding="utf-8") as file:
         profile = json.load(file)
@@ -90,7 +90,7 @@ def main():
     ]
     if not active_companies:
         print("ERROR: No active companies in companies.csv.")
-        return
+        raise SystemExit(1)
 
     all_jobs = []
     company_counts = {}
