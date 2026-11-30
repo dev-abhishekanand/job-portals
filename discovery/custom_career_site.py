@@ -162,7 +162,11 @@ def _same_site(url, start_url):
         return False
     host = candidate.hostname.lower()
     root = (origin.hostname or "").lower()
-    return host == root or host.endswith("." + root) or root.endswith("." + host)
+    return (
+        host == root
+        or host.endswith("." + root)
+        or (host.count(".") >= 1 and root.endswith("." + host))
+    )
 
 
 def _sitemap_urls(career_url, timeout):
