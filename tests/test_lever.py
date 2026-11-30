@@ -107,3 +107,33 @@ def test_non_list_lever_response_is_rejected():
     ):
         with pytest.raises(ValueError, match="expected a list"):
             fetch_jobs("example", "Example Company")
+
+
+def test_lever_nested_sections_are_included_and_experience_is_parsed():
+    payload = [{
+        "id": "lingaro-style-1",
+        "text": "Front End Developer",
+        "categories": {"location": "India"},
+        "workplaceType": "remote",
+        "descriptionPlain": "Build React and Next.js applications.",
+        "additional": {"text": "Full-time remote role."},
+        "lists": [{
+            "text": "What we're looking for",
+            "content": [
+                {"text": "5+ years of professional experience"},
+                {"content": "Strong JavaScript and TypeScript"}
+            ]
+        }],
+        "hostedUrl": "https://jobs.lever.co/example/lingaro-style-1"
+    }]
+
+    with patch(
+        "urllib.request.urlopen",
+        return_value=mock_response(payload)
+    ):
+        job = fetch_jobs("example", "Example Company")[0]
+
+    assert "5+ years of professional experience" in job["description"]
+    assert "TypeScript" in job["description"]
+    assert job["min_experience"] == 5
+    assert job["max_experience"] is None
