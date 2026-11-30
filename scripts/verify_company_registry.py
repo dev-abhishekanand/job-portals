@@ -10,6 +10,7 @@ from discovery.lever import fetch_jobs as fetch_lever
 from discovery.ashby import fetch_jobs as fetch_ashby
 from discovery.smartrecruiters import verify_company as verify_smartrecruiters
 from discovery.workable import fetch_jobs as fetch_workable
+from discovery.workday import verify_company as verify_workday
 
 
 def main():
@@ -35,6 +36,8 @@ def main():
         try:
             if ats == "smartrecruiters":
                 count = verify_smartrecruiters(slug)
+            elif ats == "workday":
+                count = verify_workday(slug)
             elif ats in connectors:
                 count = len(connectors[ats](slug, name))
             else:
