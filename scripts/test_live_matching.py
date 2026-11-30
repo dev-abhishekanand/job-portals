@@ -12,6 +12,7 @@ from discovery.lever import fetch_jobs as fetch_lever_jobs
 from discovery.ashby import fetch_jobs as fetch_ashby_jobs
 from discovery.smartrecruiters import fetch_jobs as fetch_smartrecruiters_jobs
 from discovery.workable import fetch_jobs as fetch_workable_jobs
+from discovery.workday import fetch_jobs as fetch_workday_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
 from tracking.store import JobTracker, DEFAULT_DB_PATH
@@ -33,6 +34,8 @@ def fetch_company_jobs(company):
         return fetch_smartrecruiters_jobs(board_slug, name)
     if ats == "workable":
         return fetch_workable_jobs(board_slug, name)
+    if ats == "workday":
+        return fetch_workday_jobs(board_slug, name)
 
     raise ValueError(f"Unsupported ATS: {ats}")
 
