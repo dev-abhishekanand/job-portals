@@ -61,7 +61,7 @@ def prepare_application(job_url: str, profile_path: str | Path):
         for index in range(fields.count()):
             field = fields.nth(index)
             try:
-                if not field.is_visible() or not field.is_enabled():
+                if not field.is_enabled():
                     continue
                 metadata = _field_metadata(field)
                 field_type = metadata.get("type", "")
@@ -76,6 +76,8 @@ def prepare_application(job_url: str, profile_path: str | Path):
                     else:
                         skipped.append(metadata.get("label") or metadata.get("name") or "File upload")
                     continue
+                if not field.is_visible():
+                    continue
                 value = value_for_field(metadata, profile)
                 if value is not None:
                     field.fill(value)
@@ -83,7 +85,7 @@ def prepare_application(job_url: str, profile_path: str | Path):
             except Exception as error:
                 skipped.append(f"Field {index}: {type(error).__name__}")
 
-        print("\\n========== APPLICATION PREPARATION ==========")
+        print("\n========== APPLICATION PREPARATION ==========")
         print(f"Portal: {page.url}")
         print(f"Fields filled: {len(filled)}")
         for name in filled:
@@ -91,8 +93,8 @@ def prepare_application(job_url: str, profile_path: str | Path):
         if resume_path and not uploaded_resume:
             print("  REVIEW: No clearly labelled resume upload field was found; attach it manually.")
         print(f"Fields left for your review: {len(skipped)}")
-        print("\\nComplete any remaining questions in the browser yourself.")
+        print("\nComplete any remaining questions in the browser yourself.")
         print("CHECK every answer and attachment. This tool will NOT click Submit.")
-        input("After you submit manually (or decide not to), return here and press Enter to close the browser...")
+        input("After you finish reviewing the form (and submit manually if you choose), return here and press Enter to close the browser...")
         browser.close()
     return {"filled": filled, "skipped": skipped, "resume_uploaded": uploaded_resume}
