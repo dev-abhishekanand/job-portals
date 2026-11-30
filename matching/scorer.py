@@ -235,41 +235,52 @@ def calculate_location_compatibility(
     if is_remote and contains_phrase(normalized_location, "india"):
         return 10, True, "Remote role explicitly located in India"
 
-    # Remote roles explicitly tied to another country.
-    restricted_country_phrases = (
-        "united states",
-        "usa",
-        "us only",
-        "united kingdom",
-        "uk only",
-        "canada",
-        "australia"
+    # Remote does not automatically mean worldwide. Detect common explicit
+    # country labels so roles restricted to another country are not shortlisted.
+    country_aliases = {
+        "united states": ("united states", "united states of america", "usa", "us only"),
+        "united kingdom": ("united kingdom", "uk only", "great britain"),
+        "canada": ("canada",), "australia": ("australia",),
+        "mexico": ("mexico",), "spain": ("spain",), "poland": ("poland",),
+        "germany": ("germany",), "france": ("france",), "italy": ("italy",),
+        "netherlands": ("netherlands", "the netherlands"),
+        "ireland": ("ireland",), "singapore": ("singapore",),
+        "united arab emirates": ("united arab emirates", "uae", "dubai"),
+        "japan": ("japan",), "new zealand": ("new zealand",),
+        "south africa": ("south africa",), "brazil": ("brazil",),
+        "sweden": ("sweden",), "switzerland": ("switzerland",)
+    }
+    remote_country = next(
+        (
+            country for country, aliases in country_aliases.items()
+            if any(contains_phrase(normalized_location, alias) for alias in aliases)
+        ),
+        None
     )
 
-    country_restricted = any(
-        contains_phrase(normalized_location, country)
-        for country in restricted_country_phrases
-    )
-
-    if is_remote and country_restricted:
-        return 0, False, "Remote role associated with another country; India eligibility not established"
+    if is_remote and remote_country:
+        return 0, False, (
+            f"Remote role explicitly restricted to/located in {remote_country}; "
+            "India eligibility not established"
+        )
 
     # Preferred city or location.
     if location_matches:
         return 10, True, "Preferred location"
 
+    # India-wide listings are eligible for manual review, not a confirmed
+    # preferred-city match.
+    if contains_phrase(normalized_location, "india"):
+        return 6, True, "India-wide location; confirm eligible city and work arrangement"
+
     # Remote roles with unclear geographic eligibility.
     if is_remote and remote_preferred:
         if contains_phrase(normalized_location, "anywhere"):
             return 4, True, "Remote role; verify whether India is eligible"
-
         return 4, True, "Remote country eligibility needs verification"
 
     if not normalized_location:
         return 4, True, "Location not specified"
-
-    if workplace_is_remote:
-        return 4, True, "Remote eligibility needs verification"
 
     return 0, False, "Location outside preferred locations"
 
@@ -390,6 +401,14 @@ def calculate_job_score(job: dict, profile: dict) -> dict:
             "Excluded role category: mobile-focused position"
         )
 
+    # Keep internships out of experienced-developer shortlists.
+    employment_text = normalize(job.get("employment_type", ""))
+    if (
+        re.search(r"\\bintern(ship)?\\b", normalized_title)
+        or re.search(r"\\bintern(ship)?\\b", employment_text)
+    ):
+        rejection_reasons.append("Excluded role category: internship")
+
     if not experience_compatible:
         rejection_reasons.append(
             "Required experience exceeds candidate's compatible range"
@@ -434,12 +453,20 @@ def calculate_job_score(job: dict, profile: dict) -> dict:
     elif experience_score == 20:
         match_reasons.append("Experience requirement is compatible")
 
-    if location_reason == "Remote eligibility needs verification":
+    if location_reason in (
+        "Remote eligibility needs verification",
+        "Remote country eligibility needs verification",
+        "Remote role; verify whether India is eligible"
+    ):
         match_reasons.append(
             "Check whether the remote role accepts candidates in India"
         )
     elif location_reason == "Location not specified":
         match_reasons.append("Job location needs verification")
+    elif location_reason.startswith("India-wide location"):
+        match_reasons.append(
+            "India-wide listing; confirm the actual city and work arrangement"
+        )
 
     total_score = (
         title_score
