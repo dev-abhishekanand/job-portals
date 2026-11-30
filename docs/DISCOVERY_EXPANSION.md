@@ -73,9 +73,9 @@ A page being reachable does not mean its job data is extractable. Many employer-
 
 ### Direct company career pages added as candidates
 
-The following employer-owned career pages were added with `active=false`. They are intentionally disabled until local verification confirms that the public page exposes usable JobPosting structured data:
+The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other seven are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
 
-- Amazon — https://www.amazon.jobs/en/search?base_query=&loc_query=India
+- Amazon — dedicated JSON feed adapter; https://www.amazon.jobs/en/search?country%5B%5D=IND
 - Apple — https://jobs.apple.com/en-in/search?location=india-INDC
 - Atlassian — https://www.atlassian.com/company/careers/all-jobs
 - Google — https://www.google.com/about/careers/applications/jobs/results/?location=India
@@ -107,3 +107,30 @@ python scripts\test_live_matching.py
 ```
 
 The generic connector is a foundation for custom-site support, not a universal scraper. The next adapters should be built from live inspection of each site's own public network responses, starting with sites that expose a stable unauthenticated JSON feed. Do not add guessed API URLs or bypass access controls.
+
+
+### Dedicated custom-system adapter: Amazon
+
+Amazon is not routed through an ATS connector. The scanner now calls its public employer-owned search feed:
+
+- `GET https://www.amazon.jobs/en/search.json`
+- Uses the India country filter `normalized_country_code[]=IND`.
+- Pages in batches of 100, sorted by recent.
+- Reassembles the posting description with basic and preferred qualifications.
+- Preserves Amazon's candidate-facing job URL and stable posting identifier.
+- Parses the posting date into ISO format.
+- Caps at the endpoint's documented public pagination boundary; it does not use the unreliable `loc_query` filter.
+
+The endpoint and its pagination quirks were cross-checked against public, recently live-tested endpoint references. This is an undocumented public search feed, so it remains a best-effort integration and should be rechecked by running the local verifier. It does not use credentials or any paid service.
+
+### Next direct-site adapters
+
+The research surfaced additional employer-specific systems worth implementing as separate connectors rather than pretending they are generic JSON-LD sites:
+
+- Atlassian: public `/endpoint/careers/listings` JSON feed.
+- Microsoft: Eightfold public search endpoint on its careers host.
+- Apple: server-rendered results with a client-side hydration payload; a documented search POST requires a CSRF token, so do not treat it as a simple anonymous JSON API.
+- Google: internal RPC endpoint; higher maintenance risk than a stable public API.
+- Intuit: employer-owned search site; endpoint needs inspection before an adapter is added.
+
+These are candidates for subsequent company-specific adapters. Do not add guessed endpoints or mark them active before local verification.
