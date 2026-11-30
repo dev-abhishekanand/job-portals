@@ -72,7 +72,7 @@ def fetch_jobs(board_token: str, company_name: str = "", timeout: int = 20) -> l
             "description": raw_job.get("content", ""),
             "location": location_data.get("name", ""),
             "job_url": raw_job.get("absolute_url", ""),
-            "published_at": raw_job.get("updated_at", ""),
+            "published_at": raw_job.get("created_at") or raw_job.get("published_at") or "",
             "source": "Greenhouse"
         })
 
