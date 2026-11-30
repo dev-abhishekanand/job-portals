@@ -3,7 +3,9 @@
 import argparse
 import html
 import secrets
+import subprocess
 import sys
+import json
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -29,7 +31,13 @@ def safe_link(value):
 
 def render_page(tracker, token, search="", status="all"):
     dashboard = tracker.application_dashboard()
-    jobs = tracker.list_jobs(limit=1000)
+    all_jobs = tracker.list_jobs(limit=5000)
+    jobs = all_jobs
+    recent_scans = tracker.recent_scan_runs(5)
+    follow_ups = tracker.upcoming_follow_ups(14)
+    new_matches = tracker.new_matches(1)
+    strong_count = sum(1 for job in all_jobs if job["match_status"] == "strong")
+    potential_count = sum(1 for job in all_jobs if job["match_status"] == "potential")
     if status != "all" and status not in APPLICATION_STATUSES:
         status = "all"
     if status != "all":
@@ -64,6 +72,16 @@ def render_page(tracker, token, search="", status="all"):
             f'{esc(labels[value])}</option>' for value in APPLICATION_STATUSES
         )
         history = tracker.application_history(job["job_url"])
+        try:
+            matched_skills = json.loads(job.get("matched_skills") or "[]")
+            match_reasons = json.loads(job.get("match_reasons") or "[]")
+            rejection_reasons = json.loads(job.get("rejection_reasons") or "[]")
+        except (TypeError, ValueError):
+            matched_skills, match_reasons, rejection_reasons = [], [], []
+        description = str(job.get("description") or "").strip()
+        description_preview = description[:900] + ("…" if len(description) > 900 else "")
+        match_detail = " · ".join(str(item) for item in match_reasons)
+        rejection_detail = " · ".join(str(item) for item in rejection_reasons)
         history_html = "".join(
             f'<li><b>{esc(labels.get(event["status"], event["status"]))}</b> · '
             f'{esc(event["changed_at"][:16].replace("T", " "))}'
@@ -73,7 +91,16 @@ def render_page(tracker, token, search="", status="all"):
         rows.append(f"""
         <tr>
           <td><b>{esc(job["title"])}</b><small>{esc(job["company"])} · {esc(job["location"])}</small>
-              <a href="{safe_link(job["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></td>
+              <small>{esc(job.get("workplace_type") or "Work mode not specified")} · {esc(job.get("employment_type") or "Employment type not specified")}</small>
+              <a href="{safe_link(job["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a>
+              <form method="post" action="/prepare" class="inline-action"><input type="hidden" name="token" value="{esc(token)}"><input type="hidden" name="url" value="{esc(job["job_url"])}"><button type="submit" class="secondary">Prepare application ↗</button></form>
+              <details><summary>Why this job matched / what to check</summary>
+                <p><b>Matched skills:</b> {esc(", ".join(matched_skills) or "Not specified")}</p>
+                <p><b>Match notes:</b> {esc(match_detail or "No match explanation stored")}</p>
+                <p><b>Eligibility warnings:</b> {esc(rejection_detail or "No rejection reasons")}</p>
+                <p><b>Experience:</b> {esc(job.get("min_experience") if job.get("min_experience") is not None else "Not stated")} – {esc(job.get("max_experience") if job.get("max_experience") is not None else "Not stated")} years</p>
+                <p><b>Description preview:</b><br>{esc(description_preview or "No description stored")}</p>
+              </details></td>
           <td><span class="pill">{esc(labels.get(current, current))}</span>
               <small>Match: {esc(job["match_status"])} · Score: {job["score"]}/100</small></td>
           <td>{esc(job.get("applied_at") or "—")}<small>Follow-up: {esc(job.get("follow_up_date") or "—")}</small></td>
@@ -125,15 +152,26 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .two{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}.history{{padding-left:18px;color:var(--muted);font-size:12px}}details{{margin-top:9px;color:var(--muted);font-size:12px}}
 .empty{{text-align:center;padding:32px;color:var(--muted)}}.lower{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}}
 .panel h2{{margin:0 0 12px;font-size:17px}}.add-form{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.add-form .wide{{grid-column:1/-1}}
-.notice{{color:var(--muted);font-size:12px;margin:14px 0}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
+.notice{{color:var(--muted);font-size:12px;margin:14px 0}}
+.scan-panel{{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #cdd9ff;border-radius:12px;padding:18px;margin:18px 0}}
+.scan-panel h2{{margin:0;font-size:17px}}.scan-panel p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
+.secondary{{background:#475569}}.inline-action{{margin-top:8px}}.inline-action button{{padding:7px 9px;font-size:11px}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
 @media(max-width:480px){{.stats{{grid-template-columns:repeat(2,1fr)}}main{{padding:0 12px}}header{{padding:20px}}.add-form{{grid-template-columns:1fr}}.add-form .wide{{grid-column:auto}}}}
 </style></head><body>
 <header><h1>My Job Tracker</h1><p>Private application pipeline · data stays in your local SQLite database</p></header>
 <main>
 <section class="stats">
+<div class="stat"><span>Saved vacancies</span><strong>{len(all_jobs)}</strong></div>
+<div class="stat"><span>Strong matches</span><strong>{strong_count}</strong></div>
+<div class="stat"><span>Potential matches</span><strong>{potential_count}</strong></div>
 <div class="stat"><span>Total applications</span><strong>{dashboard["total_applications"]}</strong></div>
 {''.join(cards)}
 <div class="stat"><span>Follow-ups due</span><strong>{dashboard["due_follow_ups"]}</strong></div>
+</section>
+<section class="scan-panel">
+  <div><h2>Daily job discovery</h2><p>Click once to open a separate Command Prompt window and run the live scanner. Keep that window open to see progress.</p></div>
+  <form method="post" action="/scan"><input type="hidden" name="token" value="{esc(token)}"><button type="submit">Run job scanner in Command Prompt</button></form>
+  <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions/workflows/job-discovery.yml" target="_blank" rel="noopener noreferrer">GitHub scheduled scans ↗</a>
 </section>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
@@ -143,6 +181,13 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <div class="table-wrap"><table><thead><tr><th>Role</th><th>Pipeline status</th><th>Dates</th><th>Update application</th></tr></thead>
 <tbody>{table}</tbody></table></div>
 <div class="lower">
+<section class="panel"><h2>Follow-ups due / coming up (14 days)</h2>
+{''.join(f'<p><b>{esc(item["company"])} — {esc(item["title"])}</b><small>{esc(item.get("follow_up_date") or "")} · {esc(item.get("application_status") or "")}</small><a href="{safe_link(item["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></p>' for item in follow_ups) or '<p class="notice">No follow-ups due in the next 14 days.</p>'}
+</section>
+<section class="panel"><h2>Latest discovery runs</h2>
+{''.join(f'<p><b>{esc(run["scan_status"].title())}</b> · {esc(run["completed_at"][:16].replace("T", " "))}<small>{run["companies_scanned"]} companies · {run["fetched_jobs"]} fetched · {run["new_jobs"]} new · {run["fetch_failures"]} failures</small></p>' for run in recent_scans) or '<p class="notice">No scan history yet. Click Run job scanner above.</p>'}
+<p class="notice">New shortlisted roles in the last 24 hours: {len(new_matches["strong"])} strong, {len(new_matches["potential"])} potential.</p>
+</section>
 <section class="panel"><h2>Add a job manually</h2>
 <form method="post" action="/add" class="add-form">
 <input type="hidden" name="token" value="{esc(token)}">
@@ -153,7 +198,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <label>Source<input name="source" value="manual"></label>
 <div class="wide"><button type="submit">Add job</button></div>
 </form></section>
-<section class="panel"><h2>How to use this dashboard</h2>
+<section class="panel"><h2>Daily checklist &amp; application setup</h2>
 <p>1. Run your job scan from the project folder to refresh discovered roles.</p>
 <p>2. Open this page and update a role after you actually submit an application.</p>
 <p>3. Set a follow-up date and review the due count each day.</p>
@@ -210,7 +255,37 @@ def create_handler(tracker, token):
                 self._send("Invalid session token. Reload the dashboard.", 403)
                 return
             try:
-                if self.path == "/add":
+                if self.path == "/scan":
+                    if sys.platform != "win32":
+                        raise RuntimeError("The one-click Command Prompt scanner launcher is currently supported on Windows.")
+                    command = subprocess.list2cmdline([
+                        sys.executable, str(PROJECT_ROOT / "scripts" / "test_live_matching.py")
+                    ])
+                    subprocess.Popen(
+                        ["cmd.exe", "/k", command],
+                        cwd=str(PROJECT_ROOT),
+                        creationflags=subprocess.CREATE_NEW_CONSOLE,
+                    )
+                elif self.path == "/prepare":
+                    if sys.platform != "win32":
+                        raise RuntimeError("The application preparation launcher is currently supported on Windows.")
+                    requested_url = value("url")
+                    saved = next((job for job in tracker.list_jobs(limit=5000)
+                                  if job.get("job_url") == requested_url), None)
+                    if not saved:
+                        raise ValueError("This job is not in the local tracker. Refresh the dashboard.")
+                    if not (PROJECT_ROOT / "config" / "applicant.json").is_file():
+                        raise FileNotFoundError("config/applicant.json is missing. Set up your private applicant profile first; see docs/APPLICATION_ASSISTANT.md.")
+                    command = subprocess.list2cmdline([
+                        sys.executable, str(PROJECT_ROOT / "scripts" / "prepare_application.py"),
+                        "--url", requested_url,
+                    ])
+                    subprocess.Popen(
+                        ["cmd.exe", "/k", command],
+                        cwd=str(PROJECT_ROOT),
+                        creationflags=subprocess.CREATE_NEW_CONSOLE,
+                    )
+                elif self.path == "/add":
                     tracker.add_manual_job(value("company"), value("title"), value("url"),
                                            value("location"), value("source") or "manual")
                 elif self.path == "/update":
