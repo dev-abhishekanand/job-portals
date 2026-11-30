@@ -15,6 +15,9 @@ from discovery.custom_career_site import verify_company as verify_custom_career_
 from discovery.amazon import verify_company as verify_amazon
 from discovery.atlassian import verify_company as verify_atlassian
 from discovery.eightfold import verify_company as verify_eightfold
+from discovery.oracle import verify_company as verify_oracle
+from discovery.teamtailor import verify_company as verify_teamtailor
+from discovery.jibe import verify_company as verify_jibe
 
 
 def main():
@@ -52,6 +55,12 @@ def main():
                 count = verify_atlassian(company.get("career_url", ""))
             elif ats == "eightfold":
                 count = verify_eightfold(slug)
+            elif ats == "oracle":
+                count = verify_oracle(slug)
+            elif ats == "teamtailor":
+                count = verify_teamtailor(slug)
+            elif ats == "jibe":
+                count = verify_jibe(slug)
             elif ats in ("customcareersite", "custom_career_site", "ownsite"):
                 career_url = company.get("career_url", "").strip() or slug
                 count = verify_custom_career_site(career_url)
