@@ -160,13 +160,15 @@ def create_handler(tracker, token):
         def log_message(self, fmt, *args):
             print("dashboard:", fmt % args)
 
-        def _send(self, body, status=200, content_type="text/html; charset=utf-8"):
+        def _send(self, body, status=200, content_type="text/html; charset=utf-8", download_name=None):
             payload = body if isinstance(body, bytes) else body.encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if download_name:
+                self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(payload)
@@ -176,8 +178,7 @@ def create_handler(tracker, token):
             if parsed.path == "/export":
                 output = PROJECT_ROOT / "data" / "applications.csv"
                 tracker.export_applications_csv(output)
-                self._send(output.read_bytes(), content_type="text/csv; charset=utf-8")
-                self.send_header if False else None
+                self._send(output.read_bytes(), content_type="text/csv; charset=utf-8", download_name="applications.csv")
                 return
             if parsed.path != "/":
                 self._send("Not found", 404)
