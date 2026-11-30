@@ -77,7 +77,7 @@ def _safe_job_url(host, position):
         or position.get("canonical_position_url")
         or ""
     )
-    candidate = urljoin(f"https://{host}/", raw) if isinstance(raw, str) else ""
+    candidate = urljoin(f"https://{host}/", raw) if isinstance(raw, str) and raw.strip() else ""
     parts = urlsplit(candidate)
     if parts.scheme == "https" and parts.hostname == host:
         return candidate
