@@ -124,16 +124,29 @@ def test_follow_up_reminders_include_due_dates(tmp_path):
     tracker = JobTracker(tmp_path / "tracker.db")
     item = make_item()
     tracker.record_scan([item], 1, 0, 1)
+    follow_up = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
     tracker.update_application(
         item["job"]["job_url"],
         "applied",
-        follow_up_date=(datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat(),
+        follow_up_date=follow_up,
     )
 
     reminders = tracker.upcoming_follow_ups(days=7)
 
     assert len(reminders) == 1
-    assert reminders[0]["follow_up_date"] == (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
+    assert reminders[0]["follow_up_date"] == follow_up
+
+
+def test_disappeared_job_remains_in_history(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.record_scan([make_item()], 1, 0, 1)
+    tracker.record_scan([], 1, 0, 0)
+
+    saved = tracker.list_jobs()
+
+    assert len(saved) == 1
+    assert saved[0]["title"] == "React Developer"
+    assert saved[0]["scan_count"] == 1
 
 
 def test_invalid_application_status_is_rejected(tmp_path):
