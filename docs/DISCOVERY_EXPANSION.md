@@ -168,3 +168,38 @@ Optum's employer-owned career site uses a sitemap-driven structured-posting patt
 - The connector reads up to 60 job-detail pages per scan and extracts the structured title, description, location, employment type and posting date.
 
 The sitemap/JSON-LD behavior was cross-checked against a public live-tested Radancy career-site reference. Keep the source active only while the local verifier succeeds, and respect any crawl-delay or robots changes.
+
+
+## Additional public career systems
+
+Three further public job-feed adapters have been added:
+
+### Oracle Recruiting Cloud
+
+- Configure a board as `tenant-host|site-number`, copied from the employer's actual `oraclecloud.com/hcmUI/CandidateExperience/.../sites/CX...` URL.
+- Uses the candidate-facing `recruitingCEJobRequisitions` endpoint, then `recruitingCEJobRequisitionDetails` for a bounded number of full descriptions.
+- The scanner defaults to an India location filter, pages in batches of 200, deduplicates requisitions by Oracle ID and caps detail requests.
+- A tenant host or site number must never be guessed: Oracle can silently return a default site's results for an invalid site number.
+
+### Teamtailor
+
+- Configure the employer subdomain, for example `polestar`.
+- Reads the employer's public `/jobs.json` JSON Feed, including Schema.org `JobPosting` data.
+- Follows `next_url` only while it remains on the same employer host; rejects external pagination links.
+
+### Jibe / iCIMS Talent Cloud
+
+- Configure the exact employer career-site hostname.
+- Reads the public `/api/jobs?page=N&limit=100` endpoint.
+- Extracts nested job data, descriptions, locations and posting dates where supplied.
+- Enforces a minimum five-second delay between pages, as requested by the referenced site's robots crawl-delay guidance.
+
+### Phenom
+
+- Configure `career-host|refNum|country|language` from the employer's own career page source/configuration.
+- Uses the public `/widgets` read-only `refineSearch` and `jobDetail` calls.
+- Uses 100 rows per page, a conservative delay, a 10,000-row result-window cap and a maximum of 100 detail requests per scan.
+- Phenom can front another ATS (often Workday); duplicate records may exist until cross-source requisition deduplication is implemented.
+- Only add tenants after verifying the exact host, refNum, country and language. A wrong refNum can return a successful but empty response.
+
+The Oracle, Teamtailor, Jibe and Phenom endpoint shapes were researched from public endpoint references and should be treated as best-effort integrations, not vendor-supported third-party APIs. Verify each employer board locally before relying on it.
