@@ -357,3 +357,73 @@ def test_unspecified_remote_requires_verification():
 
     assert score == 4
     assert eligible is True
+
+def test_mexico_remote_role_is_rejected_for_india_candidate():
+    profile = load_profile()
+    job = {
+        "title": "Frontend Developer",
+        "description": "React, TypeScript, JavaScript and CSS",
+        "location": "Mexico",
+        "min_experience": 3,
+        "max_experience": 5,
+        "workplace_type": "Remote"
+    }
+
+    result = calculate_job_score(job, profile)
+
+    assert result["status"] == "rejected"
+    assert any("mexico" in reason.lower() for reason in result["rejection_reasons"])
+
+
+def test_india_wide_frontend_role_goes_to_manual_review():
+    profile = load_profile()
+    job = {
+        "title": "Software Engineer, Frontend (React)",
+        "description": "React, TypeScript, JavaScript, HTML and CSS",
+        "location": "India",
+        "min_experience": 3,
+        "max_experience": 5,
+        "workplace_type": ""
+    }
+
+    result = calculate_job_score(job, profile)
+
+    assert result["status"] == "potential"
+    assert result["matched"] is True
+    assert result["breakdown"]["location"] == 6
+    assert any("India-wide" in reason for reason in result["match_reasons"])
+
+
+def test_internship_title_is_excluded_from_experienced_shortlist():
+    profile = load_profile()
+    job = {
+        "title": "Frontend Engineer - Internship",
+        "description": "React, TypeScript, JavaScript and CSS",
+        "location": "India",
+        "min_experience": None,
+        "max_experience": None,
+        "workplace_type": ""
+    }
+
+    result = calculate_job_score(job, profile)
+
+    assert result["status"] == "rejected"
+    assert "Excluded role category: internship" in result["rejection_reasons"]
+
+
+def test_internship_employment_type_is_excluded():
+    profile = load_profile()
+    job = {
+        "title": "Frontend Developer",
+        "description": "React, TypeScript, JavaScript and CSS",
+        "location": "Pune",
+        "min_experience": None,
+        "max_experience": None,
+        "workplace_type": "Onsite",
+        "employment_type": "Internship"
+    }
+
+    result = calculate_job_score(job, profile)
+
+    assert result["status"] == "rejected"
+    assert "Excluded role category: internship" in result["rejection_reasons"]
