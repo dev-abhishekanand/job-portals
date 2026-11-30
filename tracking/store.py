@@ -488,6 +488,28 @@ class JobTracker:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def application_histories(self, identity_keys: list[str]) -> dict[str, list[dict]]:
+        """Fetch application-event histories for multiple jobs in one query."""
+        keys = list(dict.fromkeys(str(key) for key in identity_keys if key))
+        if not keys:
+            return {}
+        placeholders = ",".join("?" for _ in keys)
+        with self._connection() as connection:
+            rows = connection.execute(
+                f"""SELECT identity_key, status, changed_at, applied_at,
+                           follow_up_date, notes, applied_via, application_id,
+                           recruiter, resume_version
+                    FROM application_events
+                    WHERE identity_key IN ({placeholders})
+                    ORDER BY changed_at ASC""",
+                keys,
+            ).fetchall()
+        histories = {key: [] for key in keys}
+        for row in rows:
+            event = dict(row)
+            histories[event.pop("identity_key")].append(event)
+        return histories
+
     def application_dashboard(self) -> dict:
         with self._connection() as connection:
             rows = connection.execute(
