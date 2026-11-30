@@ -1,4 +1,3 @@
-
 import csv
 import sys
 from pathlib import Path
@@ -6,45 +5,52 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from discovery.greenhouse import fetch_jobs
+from discovery.greenhouse import fetch_jobs as fetch_greenhouse
+from discovery.lever import fetch_jobs as fetch_lever
+from discovery.ashby import fetch_jobs as fetch_ashby
+from discovery.smartrecruiters import verify_company as verify_smartrecruiters
 
 
 def main():
     registry_path = PROJECT_ROOT / "config" / "companies.csv"
+    with registry_path.open("r", encoding="utf-8-sig", newline="") as file:
+        companies = list(csv.DictReader(line for line in file if line.strip()))
 
-    with registry_path.open(
-        "r", encoding="utf-8-sig", newline=""
-    ) as file:
-        reader = csv.DictReader(
-            line for line in file if line.strip()
-        )
-        companies = list(reader)
+    connectors = {
+        "greenhouse": fetch_greenhouse,
+        "lever": fetch_lever,
+        "ashby": fetch_ashby,
+    }
 
     print("\n========== COMPANY REGISTRY VERIFICATION ==========")
-
+    verified = 0
+    failed = 0
     for company in companies:
         name = company["company"].strip()
-        ats = company["ats"].strip()
-        board_slug = company["board_slug"].strip()
-
-        if ats.lower() != "greenhouse":
-            print(f"\nSKIPPED: {name} - unsupported ATS: {ats}")
-            continue
-
-        print(f"\nChecking: {name}")
-        print(f"Board: {board_slug}")
-
+        ats = company["ats"].strip().lower()
+        slug = company["board_slug"].strip()
+        print(f"\nChecking: {name} ({ats}) | {slug}")
         try:
-            jobs = fetch_jobs(board_slug, name)
-
+            if ats == "smartrecruiters":
+                count = verify_smartrecruiters(slug)
+            elif ats in connectors:
+                count = len(connectors[ats](slug, name))
+            else:
+                raise ValueError(f"Unsupported ATS: {ats}")
             print("API status: SUCCESS")
-            print(f"Jobs returned: {len(jobs)}")
+            print(f"Jobs returned: {count}")
             print("Registry status: VERIFIED")
-
+            verified += 1
         except Exception as error:
             print("API status: FAILED")
             print(f"Reason: {error}")
             print("Registry status: NOT VERIFIED")
+            failed += 1
+
+    print("\n========== VERIFICATION SUMMARY ==========")
+    print(f"Verified boards: {verified}")
+    print(f"Failed boards: {failed}")
+    print(f"Total boards: {len(companies)}")
 
 
 if __name__ == "__main__":
