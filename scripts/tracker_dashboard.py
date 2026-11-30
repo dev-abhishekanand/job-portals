@@ -45,7 +45,6 @@ def load_matching_profile():
 def render_page(tracker, token, search="", status="all", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
-    daily_shortlist = build_daily_shortlist(all_jobs, load_matching_profile(), limit=10)
     jobs = all_jobs
     recent_scans = tracker.recent_scan_runs(5)
     follow_ups = tracker.upcoming_follow_ups(14)
@@ -70,6 +69,8 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
             if needle in " ".join(str(job.get(key) or "") for key in
                                   ("company", "title", "location", "notes")).casefold()
         ]
+
+    daily_shortlist = build_daily_shortlist(jobs, load_matching_profile(), limit=10)
 
     # Render a small page at a time. The full filtered set remains searchable,
     # but application history is fetched only for the visible rows.
