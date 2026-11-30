@@ -23,6 +23,10 @@ def test_dashboard_renders_pipeline_and_saved_job(tmp_path):
     assert "Confirmation received" in page
     assert 'name="token" value="test-session-token"' in page
     assert "Export applications CSV" in page
+    assert "Run job scanner in Command Prompt" in page
+    assert "Prepare application" in page
+    assert "Follow-ups due / coming up" in page
+    assert "Latest discovery runs" in page
 
 
 def test_dashboard_search_and_status_filter(tmp_path):
@@ -37,6 +41,21 @@ def test_dashboard_search_and_status_filter(tmp_path):
     assert "Python Developer" not in page
 
 
+def test_dashboard_shows_match_reasons_and_application_actions(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job(
+        "Acme", "Frontend Engineer", "https://example.com/frontend",
+        location="Noida", description="React, TypeScript and Next.js",
+    )
+    page = render_page(tracker, "token")
+
+    assert "Why this job matched / what to check" in page
+    assert "Matched skills:" in page
+    assert "Description preview:" in page
+    assert 'action="/prepare"' in page
+    assert 'action="/scan"' in page
+
+
 def test_dashboard_escapes_untrusted_job_content(tmp_path):
     tracker = JobTracker(tmp_path / "tracker.db")
     tracker.add_manual_job(
@@ -49,3 +68,14 @@ def test_dashboard_escapes_untrusted_job_content(tmp_path):
     assert "<script>alert(1)</script>" not in page
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "&lt;img src=x&gt;" in page
+
+
+def test_recent_scan_runs_are_available_for_dashboard(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job("Acme", "React Developer", "https://example.com/react")
+
+    scans = tracker.recent_scan_runs(5)
+
+    assert len(scans) == 1
+    assert scans[0]["scan_status"] == "manual"
+    assert scans[0]["new_jobs"] == 1
