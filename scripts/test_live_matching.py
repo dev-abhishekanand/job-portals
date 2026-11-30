@@ -23,6 +23,7 @@ from discovery.jibe import fetch_jobs as fetch_jibe_jobs
 from discovery.phenom import fetch_jobs as fetch_phenom_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
+from matching.freshness import filter_fresh_jobs
 from tracking.store import JobTracker, DEFAULT_DB_PATH
 
 
@@ -120,6 +121,9 @@ def main():
         print("\nNo current job postings were returned by the configured companies.")
 
     unique_jobs = deduplicate_jobs(all_jobs)
+    unique_jobs, stale_or_undated_count = filter_fresh_jobs(unique_jobs)
+    print("\\nFreshness filter: only postings published in the last 7 days are eligible.")
+    print(f"Excluded as older than 7 days or missing a valid posting date: {stale_or_undated_count}")
     results = {"strong": [], "potential": [], "rejected": []}
     scored_items = []
 
@@ -178,7 +182,8 @@ def main():
     print(f"Companies scanned:   {len(company_counts)}")
     print(f"Fetch failures:      {len(fetch_failures)}")
     print(f"Total fetched:       {len(all_jobs)}")
-    print(f"Unique jobs:         {len(unique_jobs)}")
+    print(f"Fresh unique jobs:   {len(unique_jobs)}")
+    print(f"Excluded by age/date:{stale_or_undated_count:5}")
     print(f"Strong matches:      {len(results['strong'])}")
     print(f"Potential matches:   {len(results['potential'])}")
     print(f"Rejected jobs:       {len(results['rejected'])}")
