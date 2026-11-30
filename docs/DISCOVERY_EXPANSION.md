@@ -172,7 +172,7 @@ The sitemap/JSON-LD behavior was cross-checked against a public live-tested Rada
 
 ## Additional public career systems
 
-Three further public job-feed adapters have been added:
+Four further public job-feed adapters have been added:
 
 ### Oracle Recruiting Cloud
 
