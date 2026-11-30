@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from tracking.store import APPLICATION_STATUSES, JobTracker
+from matching.shortlist import build_daily_shortlist
 from scripts.scan_monitor import read_scan_log_tail, read_scan_status, scan_is_active
 
 
@@ -30,9 +31,21 @@ def safe_link(value):
         return "#"
 
 
+def load_matching_profile():
+    """Load private matching preferences when configured; never expose them."""
+    profile_path = PROJECT_ROOT / "config" / "profile.json"
+    try:
+        with profile_path.open("r", encoding="utf-8") as file:
+            profile = json.load(file)
+        return profile if isinstance(profile, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def render_page(tracker, token, search="", status="all", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
+    daily_shortlist = build_daily_shortlist(all_jobs, load_matching_profile(), limit=10)
     jobs = all_jobs
     recent_scans = tracker.recent_scan_runs(5)
     follow_ups = tracker.upcoming_follow_ups(14)
@@ -175,6 +188,22 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
         f'<option value="{key}" {"selected" if key == match else ""}>{label}</option>'
         for key, label in match_labels.items()
     )
+    shortlist_cards = "".join(
+        f'<article class="shortlist-card">'
+        f'<div class="priority">Priority {item["priority_score"]}/100</div>'
+        f'<h3>{esc(item["job"].get("title") or "Untitled role")}</h3>'
+        f'<small>{esc(item["job"].get("company") or "Company not listed")} · '
+        f'{esc(item["job"].get("location") or "Location not specified")}</small>'
+        f'<small>Match score: {item["match_score"]}/100 · '
+        f'{esc(item["job"].get("match_status", "potential").title())}</small>'
+        f'<ul>{"".join(f"<li>{esc(reason)}</li>" for reason in item["reasons"][:4])}</ul>'
+        f'<div class="shortlist-actions">'
+        f'<a href="{safe_link(item["job"].get("job_url"))}" target="_blank" rel="noopener noreferrer">Review job ↗</a>'
+        f'<form method="post" action="/prepare"><input type="hidden" name="token" value="{esc(token)}">'
+        f'<input type="hidden" name="url" value="{esc(item["job"].get("job_url"))}">'
+        f'<button type="submit" class="secondary">Prepare application</button></form></div></article>'
+        for item in daily_shortlist
+    ) or '<p class="notice">No un-applied strong or potential matches yet. Run the scanner or add jobs manually.</p>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">{'<meta http-equiv="refresh" content="8">' if scan_running else ''}<title>My Job Tracker</title>
@@ -202,6 +231,11 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .notice{{color:var(--muted);font-size:12px;margin:14px 0}}
 .scan-panel{{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #cdd9ff;border-radius:12px;padding:18px;margin:18px 0}}
 .scan-panel h2{{margin:0;font-size:17px}}.scan-panel button:disabled{{opacity:.55;cursor:not-allowed}}.scan-output{{margin:-6px 0 18px}}.scan-output pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#101827;color:#e5edf8;padding:12px;border-radius:8px;font-size:12px}}.scan-panel p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
+.shortlist-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}}
+.shortlist-card{{border:1px solid var(--line);border-radius:10px;padding:13px;background:#fff}}
+.shortlist-card h3{{font-size:14px;margin:0 0 3px}}.shortlist-card .priority{{font-weight:750;color:#2447b8}}
+.shortlist-card ul{{padding-left:18px;margin:8px 0;color:var(--muted);font-size:12px}}
+.shortlist-card .shortlist-actions{{display:flex;gap:12px;align-items:center;flex-wrap:wrap}}
 .secondary{{background:#475569}}.inline-action{{margin-top:8px}}.inline-action button{{padding:7px 9px;font-size:11px}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
 @media(max-width:480px){{.stats{{grid-template-columns:repeat(2,1fr)}}main{{padding:0 12px}}header{{padding:20px}}.add-form{{grid-template-columns:1fr}}.add-form .wide{{grid-column:auto}}}}
 </style></head><body>
@@ -222,6 +256,11 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
   <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
 </section>
 <section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
+<section class="panel daily-shortlist">
+<h2>Today&#39;s priority shortlist</h2>
+<p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches, ranked by existing match score, target-role relevance, matched skills, location fit and freshness. Priority is a review aid, not an eligibility guarantee.</p>
+<div class="shortlist-grid">{shortlist_cards}</div>
+</section>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
 <select name="status">{status_options}</select><select name="match">{match_options}</select><button type="submit">Filter</button>
