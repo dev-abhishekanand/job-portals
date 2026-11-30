@@ -257,7 +257,7 @@ def create_handler(tracker, token):
                 if self.path == "/scan":
                     if sys.platform != "win32":
                         raise RuntimeError("The one-click Command Prompt scanner launcher is currently supported on Windows.")
-                    command = subprocess.list2cmdline([
+                    command = "call " + subprocess.list2cmdline([
                         sys.executable, str(PROJECT_ROOT / "scripts" / "test_live_matching.py")
                     ])
                     subprocess.Popen(
