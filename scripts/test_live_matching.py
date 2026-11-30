@@ -12,6 +12,7 @@ from discovery.lever import fetch_jobs as fetch_lever_jobs
 from discovery.ashby import fetch_jobs as fetch_ashby_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
+from tracking.store import JobTracker, DEFAULT_DB_PATH
 
 
 def fetch_company_jobs(company):
@@ -79,16 +80,51 @@ def main():
             company_counts[name] = 0
             fetch_failures.append(name)
 
-    if not all_jobs:
-        print("\nNo jobs could be fetched.")
-        return
+    if not all_jobs and fetch_failures:
+        print("\nNo jobs were returned and at least one company fetch failed.")
+    elif not all_jobs:
+        print("\nNo current job postings were returned by the configured companies.")
 
     unique_jobs = deduplicate_jobs(all_jobs)
     results = {"strong": [], "potential": [], "rejected": []}
+    scored_items = []
 
     for job in unique_jobs:
         result = calculate_job_score(job, profile)
-        results[result["status"]].append({"job": job, "result": result})
+        item = {"job": job, "result": result}
+        results[result["status"]].append(item)
+        scored_items.append(item)
+
+    tracker = JobTracker()
+    scan_record = tracker.record_scan(
+        scored_items,
+        companies_scanned=len(company_counts),
+        fetch_failures=len(fetch_failures),
+        fetched_jobs=len(all_jobs),
+    )
+    print("\n========== PERSISTENT TRACKER ==========")
+    print(f"Database: {DEFAULT_DB_PATH}")
+    print(f"Scan status: {scan_record['scan_status']}")
+    print(f"New jobs saved: {scan_record['new_count']}")
+    print(f"Jobs without stable identity skipped: {scan_record['skipped_jobs']}")
+    shortlisted_new = [
+        item for item in scan_record["new_jobs"]
+        if item["result"]["status"] in ("strong", "potential")
+    ]
+    shortlisted_new.sort(
+        key=lambda item: item["result"]["score"], reverse=True
+    )
+    print("\nNewly discovered shortlisted jobs:")
+    if not shortlisted_new:
+        print("No new strong or potential matches in this scan.")
+    for item in shortlisted_new:
+        job = item["job"]
+        result = item["result"]
+        print(
+            f"- [{result['status'].upper()} | {result['score']}/100] "
+            f"{job.get('title', 'Untitled')} | {job.get('company', 'Unknown')}"
+        )
+        print(f"  {job.get('job_url', '')}")
 
     for category in results.values():
         category.sort(
