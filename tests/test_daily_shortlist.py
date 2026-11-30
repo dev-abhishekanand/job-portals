@@ -9,7 +9,7 @@ def make_job(title, *, status="strong", application="not_applied", score=85,
         "application_status": application, "score": score,
         "location": location, "published_at": published,
         "first_seen_at": "2026-11-30T00:00:00+00:00",
-        "matched_skills": json.dumps(skills or ["React", "TypeScript"]),
+        "matched_skills": json.dumps(skills if skills is not None else ["React", "TypeScript"]),
         "job_url": url, "min_experience": 3, "max_experience": 5,
     }
 
