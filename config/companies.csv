@@ -1,4 +1,3 @@
-
 company,ats,board_slug,career_url,country,active
 Capco,Greenhouse,capco,https://job-boards.greenhouse.io/capco,India,true
 GitLab,Greenhouse,gitlab,https://job-boards.greenhouse.io/gitlab,India,true
@@ -7,3 +6,10 @@ Databricks,Greenhouse,databricks,https://www.databricks.com/company/careers/open
 6sense,Greenhouse,6sense,https://6sense.com/about-us/join-us,India,true
 Drivetrain,Lever,drivetrain,https://jobs.lever.co/drivetrain,India,true
 Lingaro,Lever,lingarogroup,https://jobs.lever.co/lingarogroup,India,true
+Sarvam,Ashby,sarvam,https://jobs.ashbyhq.com/sarvam,India,true
+SigNoz,Ashby,signoz,https://jobs.ashbyhq.com/signoz,India,true
+Certa,Ashby,certa,https://jobs.ashbyhq.com/certa,India,true
+Level AI,Ashby,Level-AI,https://jobs.ashbyhq.com/Level-AI,India,true
+Weave,Ashby,weave,https://jobs.ashbyhq.com/weave,India,true
+Plane,Ashby,plane,https://jobs.ashbyhq.com/plane,India,true
+Ema,Ashby,ema,https://jobs.ashbyhq.com/ema,India,true
