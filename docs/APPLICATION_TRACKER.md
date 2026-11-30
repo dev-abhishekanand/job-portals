@@ -1,5 +1,7 @@
 # Local application tracker guide
 
+For the browser-based interface, see [TRACKER_DASHBOARD.md](TRACKER_DASHBOARD.md).
+
 The tracker stores jobs and application records in the local SQLite database:
 
 `data/job_tracker.db`
