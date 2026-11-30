@@ -113,3 +113,59 @@ def test_dashboard_can_filter_strong_and_potential_matches(tmp_path):
     assert "React Developer potential" not in page
     assert "Potential matches" in page
     assert 'value="strong" selected' in page
+
+
+def test_dashboard_paginates_jobs_and_preserves_filters(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    items = []
+    for index in range(51):
+        items.append({
+            "job": {
+                "source_id": f"role-{index}", "source": "greenhouse",
+                "company": "Acme", "title": f"React Developer {index:02d}",
+                "description": "React and TypeScript", "location": "Noida",
+                "workplace_type": "Remote", "employment_type": "Full-time",
+                "min_experience": 3, "max_experience": 5,
+                "job_url": f"https://example.com/role-{index}",
+                "published_at": "2026-11-30",
+            },
+            "result": {
+                "status": "strong", "score": 90 - (index % 10),
+                "matched_skills": ["React"], "rejection_reasons": [],
+                "match_reasons": ["Relevant title"],
+            },
+        })
+    tracker.record_scan(
+        items, companies_scanned=1, fetch_failures=0, fetched_jobs=51,
+    )
+
+    first_page = render_page(tracker, "token", search="React", match="strong")
+    second_page = render_page(
+        tracker, "token", search="React", match="strong", page_number=2,
+    )
+
+    assert "Showing 1–50 of 51 jobs" in first_page
+    assert "Page 1 of 2" in first_page
+    assert "Showing 51–51 of 51 jobs" in second_page
+    assert "Page 2 of 2" in second_page
+    assert "q=React&amp;status=all&amp;match=strong&amp;page=2" in first_page
+    assert "React Developer" in second_page
+
+
+def test_bulk_application_histories_returns_events_grouped_by_job(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job("Acme", "React Developer", "https://example.com/react")
+    tracker.add_manual_job("Beta", "Frontend Developer", "https://example.com/frontend")
+    tracker.update_application(
+        "https://example.com/react", "applied", notes="Applied successfully",
+    )
+    jobs = tracker.list_jobs(limit=10)
+    keys = [job["identity_key"] for job in jobs]
+
+    histories = tracker.application_histories(keys)
+
+    assert len(histories) == 2
+    assert len(histories["url:https://example.com/react"]) == 1
+    assert histories["url:https://example.com/react"][0]["notes"] == "Applied successfully"
+    assert histories["url:https://example.com/frontend"] == []
+    assert tracker.application_histories([]) == {}
