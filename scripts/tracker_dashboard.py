@@ -258,7 +258,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 </section>
 <section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
 <section class="panel daily-shortlist">
-<h2>Today&#39;s priority shortlist</h2>
+<h2>Today's priority shortlist</h2>
 <p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches, ranked by existing match score, target-role relevance, matched skills, location fit and freshness. Priority is a review aid, not an eligibility guarantee.</p>
 <div class="shortlist-grid">{shortlist_cards}</div>
 </section>
