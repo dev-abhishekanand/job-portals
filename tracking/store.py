@@ -342,6 +342,22 @@ class JobTracker:
             result[row["match_status"]].append(dict(row))
         return result
 
+    def upcoming_follow_ups(self, days: int = 7) -> list[dict]:
+        end_date = (datetime.now(timezone.utc).date() + timedelta(days=days)).isoformat()
+        today = datetime.now(timezone.utc).date().isoformat()
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM jobs
+                WHERE follow_up_date IS NOT NULL
+                  AND follow_up_date <= ?
+                  AND application_status NOT IN ('offer', 'rejected', 'withdrawn')
+                ORDER BY follow_up_date ASC, score DESC
+                """,
+                (end_date,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def export_csv(self, output_path: str | Path, shortlisted_only: bool = False):
         query = "SELECT * FROM jobs"
         if shortlisted_only:
