@@ -57,8 +57,7 @@ def _location_points(location, preferred_locations):
 
 
 def _freshness_points(job, today):
-    published = _parse_date(job.get("published_at"))
-    first_seen = _parse_date(job.get("first_seen_at"))
+    published = parse_publication_date(job.get("published_at"))
     if published is None:
         return 0, "Posting date unavailable"
     age = (today - published).days
