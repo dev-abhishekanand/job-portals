@@ -100,8 +100,13 @@ def fetch_jobs(company_identifier: str, company_name: str = "", timeout: int = 2
             apply_url = f"https://jobs.smartrecruiters.com/{identifier}/{posting_id}"
 
         location = _location(details.get("location") or posting.get("location"))
-        remote = (details.get("location") or {}).get("remote", False)
-        workplace = "Remote" if remote else ""
+        location_meta = details.get("location") or {}
+        if location_meta.get("hybrid"):
+            workplace = "Hybrid"
+        elif location_meta.get("remote"):
+            workplace = "Remote"
+        else:
+            workplace = ""
         description = _description(details)
         job = normalize_job({
             "source_id": posting_id,
