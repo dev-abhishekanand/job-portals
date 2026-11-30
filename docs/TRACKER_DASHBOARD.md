@@ -51,7 +51,7 @@ The top of the dashboard includes **Today's priority shortlist**, showing up to 
 - 10 points: preferred-location fit, with lower credit for broad India / remote wording.
 - 5 points: posting freshness, falling back to first-discovered date when publication date is missing.
 
-Rejected roles and jobs already moved into an application status are excluded. The shortlist respects the dashboard's current search, application-status and match-type filters. Each card explains its ranking signals and links to the employer listing or the existing **Prepare application** workflow. This score only orders manual review; it does not guarantee eligibility, verify that a vacancy is still open, or submit an application.
+Only jobs with a valid source-provided publication date from today through the previous 7 calendar days are eligible. A job exactly 7 days old is included; an 8-day-old job, future-dated job, or job with no reliable publication date is excluded. First-discovered time is never substituted for the employer's posting date. The scanner applies this cutoff before scoring and saving scan results, and the dashboard applies it again when building the shortlist. Rejected roles and jobs already moved into an application status are excluded. The shortlist respects the dashboard's current search, application-status and match-type filters. Each card explains its ranking signals and links to the employer listing or the existing **Prepare application** workflow. This score only orders manual review; it does not guarantee eligibility, verify that a vacancy is still open, or submit an application.
 
 ## Application assistant setup
 
