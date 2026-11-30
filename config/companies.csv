@@ -38,7 +38,7 @@ Mindera,Workable,minderacraft,https://apply.workable.com/minderacraft,India,true
 NVIDIA,Workday,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,India,true
 4flow,Workday,https://4flow.wd3.myworkdayjobs.com/4flow,https://4flow.wd3.myworkdayjobs.com/4flow,India,true
 ABB,Workday,https://abb.wd3.myworkdayjobs.com/external_career_page,https://abb.wd3.myworkdayjobs.com/external_career_page,India,true
-Amazon,CustomCareerSite,https://www.amazon.jobs/en/search?base_query=&loc_query=India,https://www.amazon.jobs/en/search?base_query=&loc_query=India,India,false
+Amazon,Amazon,www.amazon.jobs,https://www.amazon.jobs/en/search?country%5B%5D=IND,India,true
 Apple,CustomCareerSite,https://jobs.apple.com/en-in/search?location=india-INDC,https://jobs.apple.com/en-in/search?location=india-INDC,India,false
 Atlassian,CustomCareerSite,https://www.atlassian.com/company/careers/all-jobs,https://www.atlassian.com/company/careers/all-jobs,India,false
 Google,CustomCareerSite,https://www.google.com/about/careers/applications/jobs/results/?location=India,https://www.google.com/about/careers/applications/jobs/results/?location=India,India,false
