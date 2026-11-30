@@ -228,7 +228,7 @@ def calculate_location_compatibility(
     location_matches = any(
         contains_phrase(normalized_location, preferred)
         for preferred in preferred_locations
-        if preferred and preferred != "remote"
+        if preferred and preferred not in ("remote", "india")
     )
 
     # Explicit India-based remote roles.
