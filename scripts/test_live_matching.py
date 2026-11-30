@@ -10,6 +10,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from discovery.greenhouse import fetch_jobs as fetch_greenhouse_jobs
 from discovery.lever import fetch_jobs as fetch_lever_jobs
 from discovery.ashby import fetch_jobs as fetch_ashby_jobs
+from discovery.smartrecruiters import fetch_jobs as fetch_smartrecruiters_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
 from tracking.store import JobTracker, DEFAULT_DB_PATH
@@ -27,6 +28,8 @@ def fetch_company_jobs(company):
         return fetch_lever_jobs(board_slug, name)
     if ats == "ashby":
         return fetch_ashby_jobs(board_slug, name)
+    if ats == "smartrecruiters":
+        return fetch_smartrecruiters_jobs(board_slug, name)
 
     raise ValueError(f"Unsupported ATS: {ats}")
 
