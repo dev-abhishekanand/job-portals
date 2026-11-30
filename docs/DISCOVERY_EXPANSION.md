@@ -73,13 +73,13 @@ A page being reachable does not mean its job data is extractable. Many employer-
 
 ### Direct company career pages added as candidates
 
-The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other five are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
+The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other four are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
 
 - Amazon — dedicated JSON feed adapter; https://www.amazon.jobs/en/search?country%5B%5D=IND
 - Apple — https://jobs.apple.com/en-in/search?location=india-INDC
 - Google — https://www.google.com/about/careers/applications/jobs/results/?location=India
 - Intuit — https://jobs.intuit.com/
-- Optum / UnitedHealth Group — https://careers.unitedhealthgroup.com/search-jobs
+- Optum — https://careers.unitedhealthgroup.com/sitemap.xml (active; sitemap-driven JSON-LD)
 - Synopsys — https://careers.synopsys.com/
 
 These are direct career pages, not third-party job aggregators. The company list and classification as employer-owned sites were cross-checked against a public India technology-company career directory updated 23 November 2026. Official pages were opened where accessible. This is source discovery evidence, not proof that every page is compatible with the generic JSON-LD extractor.
@@ -155,3 +155,16 @@ Microsoft's employer-owned careers portal uses the Eightfold PCSX search service
 - It retains the career-site position URL, location, workplace type and available publication timestamp.
 
 The PCSX routes are not a general supported third-party API contract; they are the public unauthenticated endpoints used by the employer's own career site. The endpoint pattern, pagination and details route were cross-checked against public live-tested references. Rate limits or site changes may affect it, so run the local verifier before relying on it.
+
+
+### Direct-site adapter path: Optum / UnitedHealth Group (Radancy)
+
+Optum's employer-owned career site uses a sitemap-driven structured-posting pattern:
+
+- The search route is not crawled; public endpoint research reports that `/search-jobs/` is disallowed by the site's robots rules.
+- The public `/sitemap.xml` lists job-detail URLs.
+- Individual job pages expose Schema.org `JobPosting` JSON-LD.
+- The registry therefore points the generic custom-site connector at the sitemap, not the blocked search route.
+- The connector reads up to 60 job-detail pages per scan and extracts the structured title, description, location, employment type and posting date.
+
+The sitemap/JSON-LD behavior was cross-checked against a public live-tested Radancy career-site reference. Keep the source active only while the local verifier succeeds, and respect any crawl-delay or robots changes.
