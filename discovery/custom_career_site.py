@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
+from discovery.parser import normalize_job
+
 
 USER_AGENT = "MyJobDiscovery/1.0 (+public-career-page-discovery)"
 JOB_PATH_HINT = re.compile(r"(job|career|position|opening|requisition|vacanc)", re.I)
