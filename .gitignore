@@ -31,3 +31,8 @@ tmp/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local job tracker database and exports
+data/*.db
+data/*.sqlite
+data/*.sqlite3
