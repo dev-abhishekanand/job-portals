@@ -29,7 +29,7 @@ def safe_link(value):
         return "#"
 
 
-def render_page(tracker, token, search="", status="all"):
+def render_page(tracker, token, search="", status="all", match="all"):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
     jobs = all_jobs
@@ -42,6 +42,10 @@ def render_page(tracker, token, search="", status="all"):
         status = "all"
     if status != "all":
         jobs = [job for job in jobs if job["application_status"] == status]
+    if match not in ("all", "strong", "potential", "rejected"):
+        match = "all"
+    if match != "all":
+        jobs = [job for job in jobs if job["match_status"] == match]
     needle = search.casefold().strip()
     if needle:
         jobs = [
@@ -126,9 +130,14 @@ def render_page(tracker, token, search="", status="all"):
         </tr>""")
 
     table = "".join(rows) or '<tr><td colspan="4" class="empty">No matching jobs. Run a scan or add a job below.</td></tr>'
-    status_options = '<option value="all">All statuses</option>' + "".join(
+    status_options = '<option value="all">All application statuses</option>' + "".join(
         f'<option value="{key}" {"selected" if key == status else ""}>{esc(labels[key])}</option>'
         for key in APPLICATION_STATUSES
+    )
+    match_labels = {"all": "All match types", "strong": "Strong matches", "potential": "Potential matches", "rejected": "Rejected"}
+    match_options = "".join(
+        f'<option value="{key}" {"selected" if key == match else ""}>{label}</option>'
+        for key, label in match_labels.items()
     )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -177,7 +186,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 </section>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
-<select name="status">{status_options}</select><button type="submit">Filter</button>
+<select name="status">{status_options}</select><select name="match">{match_options}</select><button type="submit">Filter</button>
 <a class="button" href="/export">Export applications CSV</a><a class="button" href="/">Clear</a>
 </form>
 <div class="table-wrap"><table><thead><tr><th>Role</th><th>Pipeline status</th><th>Dates</th><th>Update application</th></tr></thead>
@@ -241,7 +250,8 @@ def create_handler(tracker, token):
             query = parse_qs(parsed.query)
             search = query.get("q", [""])[0][:120]
             status = query.get("status", ["all"])[0]
-            self._send(render_page(tracker, token, search, status))
+            match = query.get("match", ["all"])[0]
+            self._send(render_page(tracker, token, search, status, match))
 
         def do_POST(self):
             if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
