@@ -75,7 +75,7 @@ class JobTracker:
             connection.close()
 
     def initialize(self):
-        with self._connection() as connection
+        with self._connection() as connection:
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS scan_runs (
                     scan_id TEXT PRIMARY KEY,
@@ -158,7 +158,7 @@ class JobTracker:
         unique_count = len(scored_jobs)
         scan_status = "partial" if fetch_failures else "success"
 
-        with self._connection() as connection
+        with self._connection() as connection:
             connection.execute("BEGIN")
             connection.execute(
                 """
@@ -283,7 +283,7 @@ class JobTracker:
             params.append(application_status)
         query += " ORDER BY score DESC, first_seen_at DESC LIMIT ?"
         params.append(limit)
-        with self._connection() as connection
+        with self._connection() as connection:
             rows = connection.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -301,7 +301,7 @@ class JobTracker:
                 f"Invalid status. Choose one of: {', '.join(APPLICATION_STATUSES)}"
             )
         normalized = normalize_url(job_url)
-        with self._connection() as connection
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT identity_key FROM jobs WHERE job_url = ?",
                 (normalized,),
@@ -338,7 +338,7 @@ class JobTracker:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(
             timespec="seconds"
         )
-        with self._connection() as connection
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM jobs
@@ -354,7 +354,7 @@ class JobTracker:
 
     def upcoming_follow_ups(self, days: int = 7) -> list[dict]:
         end_date = (datetime.now(timezone.utc).date() + timedelta(days=days)).isoformat()
-        with self._connection() as connection
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM jobs
@@ -372,7 +372,7 @@ class JobTracker:
         if shortlisted_only:
             query += " WHERE match_status IN ('strong', 'potential')"
         query += " ORDER BY score DESC, first_seen_at DESC"
-        with self._connection() as connection
+        with self._connection() as connection:
             rows = connection.execute(query).fetchall()
         output = Path(output_path)
         output.parent.mkdir(parents=True, exist_ok=True)
