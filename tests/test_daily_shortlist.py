@@ -41,14 +41,21 @@ def test_shortlist_excludes_rejected_and_already_applied_jobs():
     assert result[0]["job"]["job_url"] == "https://example.com/open"
 
 
-def test_shortlist_uses_first_seen_when_published_date_is_missing():
+def test_shortlist_excludes_jobs_without_a_source_publication_date():
     job = make_job("Next.js Developer", published="")
     result = build_daily_shortlist([job], {}, today=__import__("datetime").date(2026, 11, 30))
-    assert any("First discovered: 0 day(s) ago" in reason for reason in result[0]["reasons"])
+    assert result == []
+
+
+def test_shortlist_includes_exactly_seven_day_old_postings():
+    job = make_job("Next.js Developer", published="2026-11-23")
+    result = build_daily_shortlist([job], {}, today=__import__("datetime").date(2026, 11, 30))
+    assert len(result) == 1
+    assert "Posted 7 day(s) ago" in result[0]["reasons"]
 
 
 def test_shortlist_limit_and_unknown_dates_are_safe():
-    jobs = [make_job("React Developer", published="", url=f"https://example.com/{i}") for i in range(4)]
+    jobs = [make_job("React Developer", published="2026-11-30", url=f"https://example.com/{i}") for i in range(4)]
     result = build_daily_shortlist(jobs, {}, limit=2, today=__import__("datetime").date(2026, 11, 30))
     assert len(result) == 2
     assert result[0]["priority_score"] == result[1]["priority_score"]
@@ -58,4 +65,14 @@ def test_shortlist_limit_and_unknown_dates_are_safe():
 def test_shortlist_ignores_unrelated_manual_entries_without_skill_evidence():
     job = make_job("Office Administrator", status="potential", skills=[])
     result = build_daily_shortlist([job], {}, today=__import__("datetime").date(2026, 11, 30))
+    assert result == []
+
+
+
+def test_shortlist_excludes_eight_day_old_and_future_postings():
+    jobs = [
+        make_job("React Developer", published="2026-11-22", url="https://example.com/old"),
+        make_job("React Developer", published="2026-12-01", url="https://example.com/future"),
+    ]
+    result = build_daily_shortlist(jobs, {}, today=__import__("datetime").date(2026, 11, 30))
     assert result == []
