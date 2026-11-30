@@ -9,7 +9,7 @@ import json
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse, urlsplit
+from urllib.parse import parse_qs, urlencode, urlparse, urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -29,7 +29,7 @@ def safe_link(value):
         return "#"
 
 
-def render_page(tracker, token, search="", status="all", match="all"):
+def render_page(tracker, token, search="", status="all", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
     jobs = all_jobs
@@ -53,6 +53,19 @@ def render_page(tracker, token, search="", status="all", match="all"):
             if needle in " ".join(str(job.get(key) or "") for key in
                                   ("company", "title", "location", "notes")).casefold()
         ]
+
+    # Render a small page at a time. The full filtered set remains searchable,
+    # but application history is fetched only for the visible rows.
+    page_size = 50
+    total_filtered = len(jobs)
+    total_pages = max(1, (total_filtered + page_size - 1) // page_size)
+    try:
+        page_number = int(page_number)
+    except (TypeError, ValueError):
+        page_number = 1
+    page_number = max(1, min(page_number, total_pages))
+    start_index = (page_number - 1) * page_size
+    jobs = jobs[start_index:start_index + page_size]
 
     labels = {
         "not_applied": "Not applied", "applied": "Applied",
@@ -130,6 +143,22 @@ def render_page(tracker, token, search="", status="all", match="all"):
         </tr>""")
 
     table = "".join(rows) or '<tr><td colspan="4" class="empty">No matching jobs. Run a scan or add a job below.</td></tr>'
+    query_params = {"q": search, "status": status, "match": match}
+    previous_link = ""
+    next_link = ""
+    if page_number > 1:
+        previous_link = (
+            f'<a class="button secondary" href="/?{urlencode({**query_params, "page": page_number - 1})}">← Previous</a>'
+        )
+    if page_number < total_pages:
+        next_link = (
+            f'<a class="button" href="/?{urlencode({**query_params, "page": page_number + 1})}">Next →</a>'
+        )
+    pagination = (
+        f'<nav class="pagination"><span>Showing {start_index + 1 if total_filtered else 0}–'
+        f'{min(start_index + page_size, total_filtered)} of {total_filtered} jobs · '
+        f'Page {page_number} of {total_pages}</span>{previous_link}{next_link}</nav>'
+    )
     status_options = '<option value="all">All application statuses</option>' + "".join(
         f'<option value="{key}" {"selected" if key == status else ""}>{esc(labels[key])}</option>'
         for key in APPLICATION_STATUSES
@@ -161,7 +190,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .pill{{display:inline-block;border-radius:20px;background:#edf1ff;color:#304fc0;padding:3px 9px;font-size:12px}}
 .update-form{{display:grid;gap:8px}}label{{display:block;color:var(--muted);font-size:11px;font-weight:650}}label input,label select,label textarea{{margin-top:3px;font-size:12px}}
 .two{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}.history{{padding-left:18px;color:var(--muted);font-size:12px}}details{{margin-top:9px;color:var(--muted);font-size:12px}}
-.empty{{text-align:center;padding:32px;color:var(--muted)}}.lower{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}}
+.empty{{text-align:center;padding:32px;color:var(--muted)}}.pagination{{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px;background:white;border:1px solid var(--line);border-top:0;color:var(--muted);font-size:12px}}.lower{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}}
 .panel h2{{margin:0 0 12px;font-size:17px}}.add-form{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.add-form .wide{{grid-column:1/-1}}
 .notice{{color:var(--muted);font-size:12px;margin:14px 0}}
 .scan-panel{{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #cdd9ff;border-radius:12px;padding:18px;margin:18px 0}}
@@ -191,6 +220,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 </form>
 <div class="table-wrap"><table><thead><tr><th>Role</th><th>Pipeline status</th><th>Dates</th><th>Update application</th></tr></thead>
 <tbody>{table}</tbody></table></div>
+{pagination}
 <div class="lower">
 <section class="panel"><h2>Follow-ups due / coming up (14 days)</h2>
 {''.join(f'<p><b>{esc(item["company"])} — {esc(item["title"])}</b><small>{esc(item.get("follow_up_date") or "")} · {esc(item.get("application_status") or "")}</small><a href="{safe_link(item["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></p>' for item in follow_ups) or '<p class="notice">No follow-ups due in the next 14 days.</p>'}
@@ -251,7 +281,11 @@ def create_handler(tracker, token):
             search = query.get("q", [""])[0][:120]
             status = query.get("status", ["all"])[0]
             match = query.get("match", ["all"])[0]
-            self._send(render_page(tracker, token, search, status, match))
+            try:
+                page_number = int(query.get("page", ["1"])[0])
+            except ValueError:
+                page_number = 1
+            self._send(render_page(tracker, token, search, status, match, page_number))
 
         def do_POST(self):
             if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
