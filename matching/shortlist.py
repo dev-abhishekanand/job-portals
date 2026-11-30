@@ -113,6 +113,10 @@ def build_daily_shortlist(jobs, profile=None, limit=12, today=None):
 
         title_points, title_reason = _title_points(job.get("title"), target_roles)
         skills = _skills(job)
+        # Manual entries do not pass through the scanner; avoid surfacing
+        # unrelated ones unless their saved skill evidence supports the role.
+        if title_points == 0 and not skills:
+            continue
         denominator = max(1, min(len(profile.get("skills", [])), 6))
         skill_points = min(20, round(len(skills) / denominator * 20))
         location_points, location_reason = _location_points(
