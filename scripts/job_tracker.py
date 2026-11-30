@@ -54,7 +54,9 @@ def print_jobs(title, jobs):
         print(
             f"   Match: {job['match_status']} | "
             f"Application: {job['application_status']} | "
-            f"First seen: {job['first_seen_at'][:10]}"
+            f"First seen: {job['first_seen_at'][:10]} | "
+            f"Last seen: {job['last_seen_at'][:10]} | "
+            f"Seen in {job['scan_count']} scan(s)"
         )
         if job.get("follow_up_date"):
             print(f"   Follow-up: {job['follow_up_date']}")
