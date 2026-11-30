@@ -117,6 +117,10 @@ class JobTracker:
                     applied_at TEXT,
                     follow_up_date TEXT,
                     notes TEXT NOT NULL DEFAULT '',
+                    applied_via TEXT NOT NULL DEFAULT '',
+                    application_id TEXT NOT NULL DEFAULT '',
+                    recruiter TEXT NOT NULL DEFAULT '',
+                    resume_version TEXT NOT NULL DEFAULT '',
                     FOREIGN KEY(last_seen_scan_id) REFERENCES scan_runs(scan_id)
                         DEFERRABLE INITIALLY DEFERRED
                 );
@@ -141,7 +145,34 @@ class JobTracker:
                     ON jobs(first_seen_at);
                 CREATE INDEX IF NOT EXISTS idx_jobs_follow_up
                     ON jobs(follow_up_date);
+
+                CREATE TABLE IF NOT EXISTS application_events (
+                    event_id TEXT PRIMARY KEY,
+                    identity_key TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    changed_at TEXT NOT NULL,
+                    applied_at TEXT,
+                    follow_up_date TEXT,
+                    notes TEXT NOT NULL DEFAULT '',
+                    FOREIGN KEY(identity_key) REFERENCES jobs(identity_key)
+                        ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_application_events_identity
+                    ON application_events(identity_key, changed_at);
             """)
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
+            }
+            for column, declaration in (
+                ("applied_via", "TEXT NOT NULL DEFAULT ''"),
+                ("application_id", "TEXT NOT NULL DEFAULT ''"),
+                ("recruiter", "TEXT NOT NULL DEFAULT ''"),
+                ("resume_version", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if column not in columns:
+                    connection.execute(
+                        f"ALTER TABLE jobs ADD COLUMN {column} {declaration}"
+                    )
 
     def record_scan(
         self,
@@ -287,6 +318,46 @@ class JobTracker:
             rows = connection.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
+    def add_manual_job(
+        self, company: str, title: str, job_url: str, location: str = "",
+        source: str = "manual", description: str = "",
+    ) -> bool:
+        """Save a job found outside the scanner so it can be tracked too."""
+        if not company.strip() or not title.strip() or not job_url.strip():
+            raise ValueError("Company, title and job URL are required.")
+        normalized_url = normalize_url(job_url)
+        identity = f"url:{normalized_url}"
+        now = utc_now()
+        scan_id = str(uuid4())
+        with self._connection() as connection:
+            existing = connection.execute(
+                "SELECT identity_key FROM jobs WHERE job_url = ? OR identity_key = ?",
+                (normalized_url, identity),
+            ).fetchone()
+            if existing:
+                return False
+            connection.execute(
+                """INSERT INTO scan_runs (
+                    scan_id, started_at, completed_at, companies_scanned,
+                    fetch_failures, fetched_jobs, unique_jobs, new_jobs,
+                    skipped_jobs, scan_status
+                ) VALUES (?, ?, ?, 0, 0, 1, 1, 1, 0, 'manual')""",
+                (scan_id, now, now),
+            )
+            connection.execute(
+                """INSERT INTO jobs (
+                    identity_key, source_id, source, company, title, description,
+                    location, workplace_type, employment_type, job_url, published_at,
+                    match_status, score, matched_skills, rejection_reasons,
+                    match_reasons, first_seen_at, last_seen_at, last_seen_scan_id,
+                    scan_count
+                ) VALUES (?, '', ?, ?, ?, ?, ?, '', '', ?, '', 'potential', 0,
+                    '[]', '[]', '[]', ?, ?, ?, 1)""",
+                (identity, source or "manual", company.strip(), title.strip(),
+                 description, location, normalized_url, now, now, scan_id),
+            )
+        return True
+
     def update_application(
         self,
         job_url: str,
@@ -295,25 +366,35 @@ class JobTracker:
         follow_up_date: str | None = None,
         notes: str | None = None,
         clear_follow_up: bool = False,
+        applied_via: str | None = None,
+        application_id: str | None = None,
+        recruiter: str | None = None,
+        resume_version: str | None = None,
     ) -> bool:
         if status not in APPLICATION_STATUSES:
             raise ValueError(
                 f"Invalid status. Choose one of: {', '.join(APPLICATION_STATUSES)}"
             )
+        if status == "applied" and applied_at is None:
+            applied_at = datetime.now().date().isoformat()
         normalized = normalize_url(job_url)
         with self._connection() as connection:
             row = connection.execute(
-                "SELECT identity_key FROM jobs WHERE job_url = ?",
+                "SELECT * FROM jobs WHERE job_url = ?",
                 (normalized,),
             ).fetchone()
             if row is None:
                 row = connection.execute(
-                    "SELECT identity_key FROM jobs WHERE job_url = ?",
+                    "SELECT * FROM jobs WHERE job_url = ?",
                     (str(job_url).strip(),),
                 ).fetchone()
             if row is None:
                 return False
 
+            new_follow_up = None if clear_follow_up else (
+                follow_up_date if follow_up_date is not None else row["follow_up_date"]
+            )
+            new_notes = notes if notes is not None else row["notes"]
             updates = ["application_status = ?"]
             params = [status]
             if applied_at is not None:
@@ -324,15 +405,97 @@ class JobTracker:
                 params.append(follow_up_date)
             elif clear_follow_up:
                 updates.append("follow_up_date = NULL")
-            if notes is not None:
-                updates.append("notes = ?")
-                params.append(notes)
+            for column, value in (
+                ("notes", notes), ("applied_via", applied_via),
+                ("application_id", application_id), ("recruiter", recruiter),
+                ("resume_version", resume_version),
+            ):
+                if value is not None:
+                    updates.append(f"{column} = ?")
+                    params.append(value)
             params.append(row["identity_key"])
             connection.execute(
                 f"UPDATE jobs SET {', '.join(updates)} WHERE identity_key = ?",
                 params,
             )
+            connection.execute(
+                """INSERT INTO application_events (
+                    event_id, identity_key, status, changed_at, applied_at,
+                    follow_up_date, notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), row["identity_key"], status, utc_now(),
+                 applied_at if applied_at is not None else row["applied_at"],
+                 new_follow_up, new_notes),
+            )
         return True
+
+    def list_applications(self, status: str | None = None, limit: int = 100) -> list[dict]:
+        query = "SELECT * FROM jobs WHERE application_status != 'not_applied'"
+        params = []
+        if status:
+            if status not in APPLICATION_STATUSES:
+                raise ValueError(f"Invalid status: {status}")
+            query += " AND application_status = ?"
+            params.append(status)
+        query += " ORDER BY COALESCE(applied_at, first_seen_at) DESC, score DESC LIMIT ?"
+        params.append(max(1, limit))
+        with self._connection() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def application_history(self, job_url: str) -> list[dict]:
+        normalized = normalize_url(job_url)
+        with self._connection() as connection:
+            job = connection.execute(
+                "SELECT identity_key FROM jobs WHERE job_url = ? OR job_url = ?",
+                (normalized, str(job_url).strip()),
+            ).fetchone()
+            if not job:
+                return []
+            rows = connection.execute(
+                """SELECT status, changed_at, applied_at, follow_up_date, notes
+                   FROM application_events WHERE identity_key = ?
+                   ORDER BY changed_at ASC""",
+                (job["identity_key"],),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def application_dashboard(self) -> dict:
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT application_status, COUNT(*) AS total FROM jobs
+                   GROUP BY application_status"""
+            ).fetchall()
+            due = connection.execute(
+                """SELECT COUNT(*) FROM jobs WHERE follow_up_date IS NOT NULL
+                   AND follow_up_date <= ?
+                   AND application_status NOT IN ('offer','rejected','withdrawn')""",
+                (datetime.now().date().isoformat(),),
+            ).fetchone()[0]
+            total = connection.execute(
+                "SELECT COUNT(*) FROM jobs WHERE application_status != 'not_applied'"
+            ).fetchone()[0]
+        counts = {status: 0 for status in APPLICATION_STATUSES}
+        counts.update({row["application_status"]: row["total"] for row in rows})
+        return {"total_applications": total, "by_status": counts, "due_follow_ups": due}
+
+    def export_applications_csv(self, output_path: str | Path) -> int:
+        rows = self.list_applications(limit=1_000_000)
+        output = Path(output_path)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if not rows:
+            output.write_text("", encoding="utf-8")
+            return 0
+        fields = [
+            "company", "title", "location", "job_url", "application_status",
+            "applied_at", "follow_up_date", "applied_via", "application_id",
+            "recruiter", "resume_version", "notes", "score", "match_status",
+        ]
+        with output.open("w", newline="", encoding="utf-8-sig") as file:
+            writer = csv.DictWriter(file, fieldnames=fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        return len(rows)
 
     def new_matches(self, days: int = 1) -> dict[str, list[dict]]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(
