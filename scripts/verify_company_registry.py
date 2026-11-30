@@ -30,13 +30,17 @@ def main():
     }
 
     print("\n========== COMPANY REGISTRY VERIFICATION ==========")
-    verified = 0
-    failed = 0
+    verified_active = 0
+    failed_active = 0
+    verified_candidates = 0
+    unverified_candidates = 0
     for company in companies:
         name = company["company"].strip()
         ats = company["ats"].strip().lower()
         slug = company["board_slug"].strip()
-        print(f"\nChecking: {name} ({ats}) | {slug}")
+        is_active = company.get("active", "").strip().lower() == "true"
+        state_label = "ACTIVE" if is_active else "INACTIVE CANDIDATE"
+        print(f"\nChecking: {name} ({ats}) [{state_label}] | {slug}")
         try:
             if ats == "smartrecruiters":
                 count = verify_smartrecruiters(slug)
