@@ -81,6 +81,9 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
             f'<strong>{dashboard["by_status"][key]}</strong></div>'
         )
 
+    histories_by_identity = tracker.application_histories(
+        [job["identity_key"] for job in jobs]
+    )
     rows = []
     for job in jobs:
         current = job["application_status"]
@@ -88,7 +91,7 @@ def render_page(tracker, token, search="", status="all", match="all", page_numbe
             f'<option value="{esc(value)}" {"selected" if value == current else ""}>'
             f'{esc(labels[value])}</option>' for value in APPLICATION_STATUSES
         )
-        history = tracker.application_history(job["job_url"])
+        history = histories_by_identity.get(job["identity_key"], [])
         try:
             matched_skills = json.loads(job.get("matched_skills") or "[]")
             match_reasons = json.loads(job.get("match_reasons") or "[]")
