@@ -479,6 +479,20 @@ class JobTracker:
         counts.update({row["application_status"]: row["total"] for row in rows})
         return {"total_applications": total, "by_status": counts, "due_follow_ups": due}
 
+    def recent_scan_runs(self, limit: int = 10) -> list[dict]:
+        """Return the latest discovery runs for dashboard reporting."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT started_at, completed_at, companies_scanned,
+                          fetch_failures, fetched_jobs, unique_jobs, new_jobs,
+                          skipped_jobs, scan_status
+                   FROM scan_runs
+                   ORDER BY completed_at DESC
+                   LIMIT ?""",
+                (max(1, min(int(limit), 100)),),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def export_applications_csv(self, output_path: str | Path) -> int:
         rows = self.list_applications(limit=1_000_000)
         output = Path(output_path)
