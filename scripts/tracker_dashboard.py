@@ -170,7 +170,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <section class="scan-panel">
   <div><h2>Daily job discovery</h2><p>Click once to open a separate Command Prompt window and run the live scanner. Keep that window open to see progress.</p></div>
   <form method="post" action="/scan"><input type="hidden" name="token" value="{esc(token)}"><button type="submit">Run job scanner in Command Prompt</button></form>
-  <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions/workflows/job-discovery.yml" target="_blank" rel="noopener noreferrer">GitHub scheduled scans ↗</a>
+  <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
 </section>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
