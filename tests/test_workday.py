@@ -62,6 +62,7 @@ def test_fetch_jobs_normalizes_listing_and_detail():
     assert job["employment_type"] == "Full time"
     assert job["min_experience"] == 3
     assert job["source"] == "Workday"
+    assert job["published_at"] == ""  # startDate is not a posting date
 
 
 def test_invalid_workday_site_url_is_rejected():
