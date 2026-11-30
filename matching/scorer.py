@@ -404,8 +404,8 @@ def calculate_job_score(job: dict, profile: dict) -> dict:
     # Keep internships out of experienced-developer shortlists.
     employment_text = normalize(job.get("employment_type", ""))
     if (
-        re.search(r"\\bintern(ship)?\\b", normalized_title)
-        or re.search(r"\\bintern(ship)?\\b", employment_text)
+        re.search(r"\bintern(ship)?\b", normalized_title)
+        or re.search(r"\bintern(ship)?\b", employment_text)
     ):
         rejection_reasons.append("Excluded role category: internship")
 
