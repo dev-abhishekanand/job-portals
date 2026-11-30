@@ -79,3 +79,21 @@ def test_recent_scan_runs_are_available_for_dashboard(tmp_path):
     assert len(scans) == 1
     assert scans[0]["scan_status"] == "manual"
     assert scans[0]["new_jobs"] == 1
+
+
+
+def test_dashboard_can_filter_strong_and_potential_matches(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    from tests.test_tracker import make_item
+
+    tracker.record_scan(
+        [make_item("strong-role", status="strong"),
+         make_item("potential-role", status="potential")],
+        companies_scanned=1, fetch_failures=0, fetched_jobs=2,
+    )
+
+    page = render_page(tracker, "token", match="strong")
+
+    assert "React Developer" in page
+    assert "Potential matches" in page
+    assert 'value="strong" selected' in page
