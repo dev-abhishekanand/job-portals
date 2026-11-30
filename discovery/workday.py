@@ -115,7 +115,7 @@ def fetch_jobs(career_url: str, company_name: str = "", timeout: int = 25,
             "workplace_type": "",
             "employment_type": info.get("timeType") or "",
             "job_url": job_url,
-            "published_at": posting.get("postedOn") or info.get("startDate") or "",
+            "published_at": posting.get("postedOn") or "",
             "source": "Workday",
         }))
     return normalized
