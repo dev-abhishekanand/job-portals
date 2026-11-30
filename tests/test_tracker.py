@@ -160,3 +160,73 @@ def test_invalid_application_status_is_rejected(tmp_path):
         assert "Invalid status" in str(error)
     else:
         raise AssertionError("Invalid application status should raise ValueError")
+
+
+def test_manual_job_can_be_added_and_tracked_without_a_scan(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    added = tracker.add_manual_job(
+        "Acme", "React Developer", "https://careers.acme.example/jobs/123",
+        location="Noida", source="company-careers",
+    )
+    assert added is True
+    assert tracker.add_manual_job(
+        "Acme", "React Developer", "https://careers.acme.example/jobs/123"
+    ) is False
+    assert tracker.update_application(
+        "https://careers.acme.example/jobs/123", "applied",
+        applied_via="Company career page", recruiter="Recruiter A",
+        resume_version="frontend-v3.pdf",
+    ) is True
+    saved = tracker.list_applications()[0]
+    assert saved["company"] == "Acme"
+    assert saved["application_status"] == "applied"
+    assert saved["applied_at"]
+    assert saved["applied_via"] == "Company career page"
+    assert saved["recruiter"] == "Recruiter A"
+    assert saved["resume_version"] == "frontend-v3.pdf"
+
+
+def test_application_status_changes_are_audited(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    item = make_item()
+    tracker.record_scan([item], 1, 0, 1)
+    tracker.update_application(
+        item["job"]["job_url"], "applied", applied_at="2026-11-30",
+        notes="Submitted application",
+    )
+    tracker.update_application(
+        item["job"]["job_url"], "assessment", notes="Online assessment received",
+    )
+    history = tracker.application_history(item["job"]["job_url"])
+    assert [event["status"] for event in history] == ["applied", "assessment"]
+    assert history[0]["applied_at"] == "2026-11-30"
+    assert history[1]["notes"] == "Online assessment received"
+
+
+def test_application_dashboard_counts_pipeline_and_due_followups(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    a = make_item("a")
+    b = make_item("b")
+    tracker.record_scan([a, b], 1, 0, 2)
+    tracker.update_application(a["job"]["job_url"], "applied")
+    tracker.update_application(b["job"]["job_url"], "interview")
+    dashboard = tracker.application_dashboard()
+    assert dashboard["total_applications"] == 2
+    assert dashboard["by_status"]["applied"] == 1
+    assert dashboard["by_status"]["interview"] == 1
+
+
+def test_application_export_contains_only_applied_pipeline(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    item = make_item()
+    tracker.record_scan([item], 1, 0, 1)
+    tracker.update_application(
+        item["job"]["job_url"], "applied", applied_via="Referral",
+        application_id="REQ-123",
+    )
+    output = tmp_path / "applications.csv"
+    assert tracker.export_applications_csv(output) == 1
+    exported = output.read_text(encoding="utf-8-sig")
+    assert "REQ-123" in exported
+    assert "Referral" in exported
+    assert "React Developer" in exported
