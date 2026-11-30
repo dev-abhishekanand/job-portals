@@ -30,9 +30,9 @@ If port 8765 is already in use, start with `python scripts\tracker_dashboard.py 
 
 ## Daily workflow inside the dashboard
 
-1. Click **Run job scanner in Command Prompt**. A separate Windows Command Prompt opens and runs `scripts\test_live_matching.py` using your local Python environment and local `config\profile.json`.
-2. Watch the scanner output in that Command Prompt. It can take time because it queries multiple employer career systems. Do not close the window until the scan finishes.
-3. Return to the dashboard and refresh the page. Newly discovered vacancies, match scores and scan history are read from the same local database.
+1. Click **Run job scanner in Command Prompt**. A separate Windows Command Prompt opens and runs `scripts\test_live_matching.py` through `scripts\run_dashboard_scan.py` using your local Python environment and local `config\profile.json`.
+2. Watch the scanner output in that Command Prompt or the dashboard's **Latest scan output** panel. The dashboard shows running, completed, failed or interrupted status and refreshes automatically while a scan is active. It can take time because it queries multiple employer career systems. Do not close the scanner window until the scan finishes.
+3. After the scan finishes, the dashboard shows the final status. Refresh once if needed; newly discovered vacancies, match scores and scan history are read from the same local database.
 4. Search and review the saved jobs. The **Why this job matched / what to check** panel shows matched skills, matching notes, eligibility warnings, experience requirements and a description preview.
 5. Click **Open job** to inspect the employer's listing. Click **Prepare application** to open the assisted application workflow in a separate Command Prompt and visible browser.
 6. Review every prefilled field, complete unanswered questions and submit manually on the employer's website. The helper never clicks Submit.
@@ -76,3 +76,4 @@ For this setup, the local dashboard is the source of truth and runs scans agains
 - Application submission and recruiter contact remain manual.
 - Follow-up dates are displayed in the dashboard; the application does not send notifications automatically.
 - Local data is saved immediately to `data/job_tracker.db`. Back up this file securely; never commit it.
+- Dashboard scan status is stored in the ignored local file `data/dashboard_scan_status.json`; recent scanner output is stored in the ignored `data/dashboard_scan.log`. These files are local operational metadata, not job-tracker records.
