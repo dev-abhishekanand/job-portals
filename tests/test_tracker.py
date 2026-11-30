@@ -230,3 +230,58 @@ def test_application_export_contains_only_applied_pipeline(tmp_path):
     assert "REQ-123" in exported
     assert "Referral" in exported
     assert "React Developer" in exported
+
+
+
+def test_application_history_preserves_all_application_metadata(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    item = make_item()
+    tracker.record_scan([item], 1, 0, 1)
+
+    tracker.update_application(
+        item["job"]["job_url"], "applied",
+        applied_at="2026-11-30", follow_up_date="2026-12-07",
+        notes="Submitted", applied_via="Company site",
+        application_id="REQ-42", recruiter="Recruiter A",
+        resume_version="frontend-v3.pdf",
+    )
+    tracker.update_application(
+        item["job"]["job_url"], "interview",
+        notes="Technical interview scheduled",
+    )
+
+    history = tracker.application_history(item["job"]["job_url"])
+    assert history[0]["applied_via"] == "Company site"
+    assert history[0]["application_id"] == "REQ-42"
+    assert history[0]["recruiter"] == "Recruiter A"
+    assert history[0]["resume_version"] == "frontend-v3.pdf"
+    assert history[1]["recruiter"] == "Recruiter A"
+    assert history[1]["notes"] == "Technical interview scheduled"
+
+
+def test_existing_application_events_table_is_migrated(tmp_path):
+    import sqlite3
+
+    db_path = tmp_path / "legacy.db"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """CREATE TABLE application_events (
+                event_id TEXT PRIMARY KEY,
+                identity_key TEXT NOT NULL,
+                status TEXT NOT NULL,
+                changed_at TEXT NOT NULL,
+                applied_at TEXT,
+                follow_up_date TEXT,
+                notes TEXT NOT NULL DEFAULT ''
+            )"""
+        )
+
+    JobTracker(db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(application_events)"
+            )
+        }
+    assert {"applied_via", "application_id", "recruiter", "resume_version"} <= columns
