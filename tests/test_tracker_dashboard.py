@@ -169,3 +169,20 @@ def test_bulk_application_histories_returns_events_grouped_by_job(tmp_path):
     assert histories["url:https://example.com/react"][0]["notes"] == "Applied successfully"
     assert histories["url:https://example.com/frontend"] == []
     assert tracker.application_histories([]) == {}
+
+
+
+def test_dashboard_shows_daily_priority_shortlist(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job(
+        "Acme", "React Developer", "https://example.com/react",
+        location="Noida", description="React and TypeScript",
+    )
+
+    page = render_page(tracker, "token")
+
+    assert "Today's priority shortlist" in page
+    assert "Priority " in page
+    assert "React Developer" in page
+    assert "Review job" in page
+    assert "Prepare application" in page
