@@ -1,0 +1,2 @@
+# Optional dependency for local, visible browser-assisted application preparation.
+playwright>=1.50,<2
