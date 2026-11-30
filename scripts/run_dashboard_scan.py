@@ -45,7 +45,7 @@ def main():
     try:
         with LOG_PATH.open("w", encoding="utf-8", errors="replace") as log:
             process = subprocess.Popen(
-                [sys.executable, str(scanner)],
+                [sys.executable, "-u", str(scanner)],
                 cwd=str(PROJECT_ROOT),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
