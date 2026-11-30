@@ -84,11 +84,26 @@ def test_recent_scan_runs_are_available_for_dashboard(tmp_path):
 
 def test_dashboard_can_filter_strong_and_potential_matches(tmp_path):
     tracker = JobTracker(tmp_path / "tracker.db")
-    from tests.test_tracker import make_item
+    def item(source_id, match_status):
+        return {
+            "job": {
+                "source_id": source_id, "source": "greenhouse",
+                "company": "Acme", "title": "React Developer",
+                "description": "React and TypeScript", "location": "Noida",
+                "workplace_type": "Hybrid", "employment_type": "Full-time",
+                "min_experience": 3, "max_experience": 5,
+                "job_url": f"https://example.com/{source_id}",
+                "published_at": "2026-11-30",
+            },
+            "result": {
+                "status": match_status, "score": 80,
+                "matched_skills": ["React", "TypeScript"],
+                "rejection_reasons": [], "match_reasons": ["Relevant title"],
+            },
+        }
 
     tracker.record_scan(
-        [make_item("strong-role", status="strong"),
-         make_item("potential-role", status="potential")],
+        [item("strong-role", "strong"), item("potential-role", "potential")],
         companies_scanned=1, fetch_failures=0, fetched_jobs=2,
     )
 
