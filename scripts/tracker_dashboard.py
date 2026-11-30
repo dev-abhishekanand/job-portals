@@ -259,7 +259,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
 <section class="panel daily-shortlist">
 <h2>Today's priority shortlist</h2>
-<p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches, ranked by existing match score, target-role relevance, matched skills, location fit and freshness. Priority is a review aid, not an eligibility guarantee.</p>
+<p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches. Only jobs with a verified source posting date from today through the last 7 days are shown; older, future-dated or undated jobs are excluded. Priority is a review aid, not an eligibility guarantee.</p>
 <div class="shortlist-grid">{shortlist_cards}</div>
 </section>
 <form class="toolbar" method="get" action="/">
