@@ -58,17 +58,25 @@ def main():
             print("API status: SUCCESS")
             print(f"Jobs returned: {count}")
             print("Registry status: VERIFIED")
-            verified += 1
+            if is_active:
+                verified_active += 1
+            else:
+                verified_candidates += 1
         except Exception as error:
             print("API status: FAILED")
             print(f"Reason: {error}")
             print("Registry status: NOT VERIFIED")
-            failed += 1
+            if is_active:
+                failed_active += 1
+            else:
+                unverified_candidates += 1
 
     print("\n========== VERIFICATION SUMMARY ==========")
-    print(f"Verified boards: {verified}")
-    print(f"Failed boards: {failed}")
-    print(f"Total boards: {len(companies)}")
+    print(f"Active boards verified: {verified_active}")
+    print(f"Active board failures: {failed_active}")
+    print(f"Inactive candidates with usable feeds: {verified_candidates}")
+    print(f"Inactive candidates still needing adapters: {unverified_candidates}")
+    print(f"Total registry entries: {len(companies)}")
 
 
 if __name__ == "__main__":
