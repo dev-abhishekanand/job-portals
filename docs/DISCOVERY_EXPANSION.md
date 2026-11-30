@@ -73,7 +73,7 @@ A page being reachable does not mean its job data is extractable. Many employer-
 
 ### Direct company career pages added as candidates
 
-The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other four are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
+The following employer-owned career pages were added. Four are active with dedicated or structured feeds (Amazon, Atlassian, Microsoft Eightfold and Optum). The remaining four custom-page candidates (Apple, Google, Intuit and Synopsys) are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
 
 - Amazon — dedicated JSON feed adapter; https://www.amazon.jobs/en/search?country%5B%5D=IND
 - Apple — https://jobs.apple.com/en-in/search?location=india-INDC
