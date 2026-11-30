@@ -275,12 +275,13 @@ def create_handler(tracker, token):
                         raise ValueError("This job is not in the local tracker. Refresh the dashboard.")
                     if not (PROJECT_ROOT / "config" / "applicant.json").is_file():
                         raise FileNotFoundError("config/applicant.json is missing. Set up your private applicant profile first; see docs/APPLICATION_ASSISTANT.md.")
-                    command = subprocess.list2cmdline([
-                        sys.executable, str(PROJECT_ROOT / "scripts" / "prepare_application.py"),
-                        "--url", requested_url,
-                    ])
                     subprocess.Popen(
-                        ["cmd.exe", "/k", command],
+                        [
+                            sys.executable,
+                            str(PROJECT_ROOT / "scripts" / "prepare_application.py"),
+                            "--url",
+                            requested_url,
+                        ],
                         cwd=str(PROJECT_ROOT),
                         creationflags=subprocess.CREATE_NEW_CONSOLE,
                     )
