@@ -427,3 +427,20 @@ def test_internship_employment_type_is_excluded():
 
     assert result["status"] == "rejected"
     assert "Excluded role category: internship" in result["rejection_reasons"]
+
+def test_staff_software_engineer_frontend_role_is_excluded():
+    profile = load_profile()
+    job = {
+        "title": "Staff Software Engineer - Frontend",
+        "description": "React, TypeScript, JavaScript, HTML and CSS",
+        "location": "India",
+        "min_experience": None,
+        "max_experience": None,
+        "workplace_type": ""
+    }
+
+    result = calculate_job_score(job, profile)
+
+    assert result["status"] == "rejected"
+    assert "Excluded role category: staff software engineer" in result["rejection_reasons"]
+
