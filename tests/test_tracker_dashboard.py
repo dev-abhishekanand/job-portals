@@ -148,7 +148,7 @@ def test_dashboard_paginates_jobs_and_preserves_filters(tmp_path):
     assert "Page 1 of 2" in first_page
     assert "Showing 51–51 of 51 jobs" in second_page
     assert "Page 2 of 2" in second_page
-    assert "q=React&amp;status=all&amp;match=strong&amp;page=2" in first_page
+    assert "q=React&status=all&match=strong&page=2" in first_page
     assert "React Developer" in second_page
 
 
