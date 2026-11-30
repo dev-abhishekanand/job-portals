@@ -88,7 +88,7 @@ def test_dashboard_can_filter_strong_and_potential_matches(tmp_path):
         return {
             "job": {
                 "source_id": source_id, "source": "greenhouse",
-                "company": "Acme", "title": "React Developer",
+                "company": "Acme", "title": f"React Developer {match_status}",
                 "description": "React and TypeScript", "location": "Noida",
                 "workplace_type": "Hybrid", "employment_type": "Full-time",
                 "min_experience": 3, "max_experience": 5,
@@ -109,6 +109,7 @@ def test_dashboard_can_filter_strong_and_potential_matches(tmp_path):
 
     page = render_page(tracker, "token", match="strong")
 
-    assert "React Developer" in page
+    assert "React Developer strong" in page
+    assert "React Developer potential" not in page
     assert "Potential matches" in page
     assert 'value="strong" selected' in page
