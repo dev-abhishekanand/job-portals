@@ -9,8 +9,39 @@ PROFILE_PATH = Path("config/profile.json")
 
 
 def load_profile():
-    with PROFILE_PATH.open(encoding="utf-8") as file:
-        return json.load(file)
+    if PROFILE_PATH.exists():
+        with PROFILE_PATH.open(encoding="utf-8") as file:
+            return json.load(file)
+
+    # Keep the test suite runnable in CI without committing personal data.
+    return {
+        "candidate": {
+            "experience_years": 3.5,
+            "minimum_job_experience": 2,
+            "maximum_job_experience": 5,
+            "notice_period_days": 0,
+            "immediate_joiner": True
+        },
+        "target_roles": [
+            "React Developer",
+            "Frontend Developer",
+            "Frontend Engineer",
+            "Next.js Developer",
+            "UI Developer"
+        ],
+        "skills": [
+            "React", "Next.js", "JavaScript", "TypeScript", "HTML", "CSS",
+            "Redux", "Context API", "TanStack Query", "REST API", "GraphQL",
+            "WebSockets", "SSR", "SSG", "Tailwind CSS", "Material UI",
+            "Bootstrap", "Git", "CI/CD"
+        ],
+        "preferred_locations": [
+            "Remote", "Noida", "Pune", "Bengaluru", "Hyderabad",
+            "Gurugram", "Gurgaon", "Mumbai", "Delhi"
+        ],
+        "workplace_preferences": ["Remote", "Hybrid", "Onsite"],
+        "country": "India"
+    }
 
 
 def test_react_job_matches():
