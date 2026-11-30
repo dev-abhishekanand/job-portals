@@ -52,3 +52,10 @@ def test_shortlist_limit_and_unknown_dates_are_safe():
     result = build_daily_shortlist(jobs, {}, limit=2, today=__import__("datetime").date(2026, 11, 30))
     assert len(result) == 2
     assert result[0]["priority_score"] == result[1]["priority_score"]
+
+
+
+def test_shortlist_ignores_unrelated_manual_entries_without_skill_evidence():
+    job = make_job("Office Administrator", status="potential", skills=[])
+    result = build_daily_shortlist([job], {}, today=__import__("datetime").date(2026, 11, 30))
+    assert result == []
