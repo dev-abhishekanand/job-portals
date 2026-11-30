@@ -57,6 +57,8 @@ def test_fetch_jobs_normalizes_greenhouse_response(monkeypatch):
     assert job["min_experience"] == 3
     assert job["max_experience"] == 5
     assert job["source"] == "Greenhouse"
+    # updated_at is not the original posting date and must not pass freshness.
+    assert job["published_at"] == ""
 
 
 def test_invalid_board_token_is_rejected():
