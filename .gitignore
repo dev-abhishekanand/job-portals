@@ -1,4 +1,3 @@
-
 # Python
 __pycache__/
 *.py[cod]
@@ -15,9 +14,14 @@ env/
 .env.*
 !.env.example
 config/profile.json
+config/applicant.json
 credentials.json
 token.json
 *service-account*.json
+
+# Personal resumes and documents
+resumes/*
+!resumes/.gitkeep
 
 # Logs and temporary files
 *.log
