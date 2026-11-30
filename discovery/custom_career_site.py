@@ -197,8 +197,12 @@ def fetch_jobs(career_url: str, company_name: str = "", timeout: int = 20,
 
     jobs_by_url = {}
     visited = set()
-    for page_url in dict.fromkeys(page_urls):
-        if page_url in visited or len(visited) >= max_job_pages + 1:
+    queue = list(dict.fromkeys(page_urls))
+    index = 0
+    while index < len(queue) and len(visited) < max_job_pages + 1:
+        page_url = queue[index]
+        index += 1
+        if page_url in visited:
             continue
         visited.add(page_url)
         if len(visited) > 1:
@@ -214,16 +218,17 @@ def fetch_jobs(career_url: str, company_name: str = "", timeout: int = 20,
             jobs_by_url[job["job_url"]] = job
 
         if page_url == career_url:
-            detail_links = []
             for href in links:
                 absolute = urljoin(career_url, href)
                 if (
                     _same_site(absolute, career_url)
                     and JOB_PATH_HINT.search(urlsplit(absolute).path)
                     and absolute not in visited
+                    and absolute not in queue
                 ):
-                    detail_links.append(absolute)
-            page_urls.extend(detail_links[:max_job_pages])
+                    queue.append(absolute)
+                    if len(queue) >= max_job_pages + 1:
+                        break
 
     return list(jobs_by_url.values())
 
