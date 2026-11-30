@@ -15,6 +15,7 @@ from discovery.workable import fetch_jobs as fetch_workable_jobs
 from discovery.workday import fetch_jobs as fetch_workday_jobs
 from discovery.custom_career_site import fetch_jobs as fetch_custom_career_site_jobs
 from discovery.amazon import fetch_jobs as fetch_amazon_jobs
+from discovery.atlassian import fetch_jobs as fetch_atlassian_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
 from tracking.store import JobTracker, DEFAULT_DB_PATH
@@ -40,6 +41,8 @@ def fetch_company_jobs(company):
         return fetch_workday_jobs(board_slug, name)
     if ats == "amazon":
         return fetch_amazon_jobs(company.get("career_url", ""), name)
+    if ats == "atlassian":
+        return fetch_atlassian_jobs(company.get("career_url", ""), name)
     if ats in ("customcareersite", "custom_career_site", "ownsite"):
         career_url = company.get("career_url", "").strip() or board_slug
         return fetch_custom_career_site_jobs(career_url, name)
