@@ -122,7 +122,7 @@ def main():
 
     unique_jobs = deduplicate_jobs(all_jobs)
     unique_jobs, stale_or_undated_count = filter_fresh_jobs(unique_jobs)
-    print("\\nFreshness filter: only postings published in the last 7 days are eligible.")
+    print("\nFreshness filter: only postings published in the last 7 days are eligible.")
     print(f"Excluded as older than 7 days or missing a valid posting date: {stale_or_undated_count}")
     results = {"strong": [], "potential": [], "rejected": []}
     scored_items = []
