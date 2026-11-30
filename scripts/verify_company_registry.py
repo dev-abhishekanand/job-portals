@@ -13,6 +13,7 @@ from discovery.workable import fetch_jobs as fetch_workable
 from discovery.workday import verify_company as verify_workday
 from discovery.custom_career_site import verify_company as verify_custom_career_site
 from discovery.amazon import verify_company as verify_amazon
+from discovery.atlassian import verify_company as verify_atlassian
 
 
 def main():
@@ -42,6 +43,8 @@ def main():
                 count = verify_workday(slug)
             elif ats == "amazon":
                 count = verify_amazon(company.get("career_url", ""))
+            elif ats == "atlassian":
+                count = verify_atlassian(company.get("career_url", ""))
             elif ats in ("customcareersite", "custom_career_site", "ownsite"):
                 career_url = company.get("career_url", "").strip() or slug
                 count = verify_custom_career_site(career_url)
