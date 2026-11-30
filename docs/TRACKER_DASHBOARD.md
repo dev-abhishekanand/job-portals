@@ -41,6 +41,18 @@ If port 8765 is already in use, start with `python scripts\tracker_dashboard.py 
 
 The dashboard also supports manual job entry, application history, status filtering and searching.
 
+### Daily priority shortlist
+
+The top of the dashboard includes **Today's priority shortlist**, showing up to 10 un-applied strong or potential matches. It ranks saved jobs using a separate 0–100 review-priority score:
+
+- 40 points: the scanner's existing match score (which already accounts for title, skills, experience and location eligibility).
+- 25 points: title match against `target_roles` in the private `config/profile.json`, or a frontend / React / Next.js title signal.
+- 20 points: matched profile skills saved with the job.
+- 10 points: preferred-location fit, with lower credit for broad India / remote wording.
+- 5 points: posting freshness, falling back to first-discovered date when publication date is missing.
+
+Rejected roles and jobs already moved into an application status are excluded. The shortlist respects the dashboard's current search, application-status and match-type filters. Each card explains its ranking signals and links to the employer listing or the existing **Prepare application** workflow. This score only orders manual review; it does not guarantee eligibility, verify that a vacancy is still open, or submit an application.
+
 ## Application assistant setup
 
 The **Prepare application** button requires the private applicant profile and Playwright setup described in [APPLICATION_ASSISTANT.md](APPLICATION_ASSISTANT.md). If the setup is incomplete, the dashboard shows an error explaining what is missing.
