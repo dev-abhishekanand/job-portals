@@ -12,14 +12,23 @@ The SmartRecruiters connector uses the public Posting API:
 
 Official API documentation: https://developers.smartrecruiters.com/docs/endpoints
 
+## New source: Workable
+
+The Workable connector uses the public careers widget endpoint observed on Workable-hosted career pages:
+
+- `GET https://apply.workable.com/api/v1/widget/accounts/{accountSlug}?details=true`
+- Reads job title, description, location, remote flag, employment type, published date and candidate application URL.
+- This endpoint is documented in a community-maintained, live-tested ATS endpoint reference, not Workable's official developer documentation. Treat it as a best-effort connector and verify each board locally.
+
 ## New companies added
 
-The registry expansion adds 9 company career boards:
+The registry expansion adds 22 career boards:
 
-- 100ms and Acceldata (Lever)
-- PhonePe, LinkedIn, Eurofins, Ally, Brady Corporation, QAD and Nagarro (SmartRecruiters)
+- Lever: 100ms and Acceldata
+- SmartRecruiters: PhonePe, LinkedIn, Eurofins, Ally, Brady Corporation, QAD and Nagarro
+- Workable: Weekday AI, Apna, 2070Health, Innovaccer Analytics, Lokal App, Exponent Energy, Proximity Works, Fortanix, Trackier, Richpanel, BestEx Research, Unifize and Mindera
 
-Their career-board URLs/identifiers were sourced from the employers' published SmartRecruiters/Lever career pages and public listings. The local verification scripts must be run to confirm each public API identifier before relying on it. An employer being in the registry does not mean it currently has a suitable React vacancy.
+Company names, ATS systems and board slugs were sourced from public employer career pages and a public India technology-company career directory. These are candidate registry entries, not a claim that every API slug has passed a live API check. Run the verifier; fix or deactivate any failed board before relying on it. An employer being in the registry does not mean it currently has a suitable React vacancy.
 
 ## Verify boards
 
