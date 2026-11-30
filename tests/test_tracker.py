@@ -116,3 +116,32 @@ def test_new_matches_digest_separates_strong_and_potential(tmp_path):
 
     assert len(digest["strong"]) == 1
     assert len(digest["potential"]) == 1
+
+
+def test_follow_up_reminders_include_due_dates(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    item = make_item()
+    tracker.record_scan([item], 1, 0, 1)
+    tracker.update_application(
+        item["job"]["job_url"],
+        "applied",
+        follow_up_date="2026-12-01",
+    )
+
+    reminders = tracker.upcoming_follow_ups(days=7)
+
+    assert len(reminders) == 1
+    assert reminders[0]["follow_up_date"] == "2026-12-01"
+
+
+def test_invalid_application_status_is_rejected(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    item = make_item()
+    tracker.record_scan([item], 1, 0, 1)
+
+    try:
+        tracker.update_application(item["job"]["job_url"], "maybe")
+    except ValueError as error:
+        assert "Invalid status" in str(error)
+    else:
+        raise AssertionError("Invalid application status should raise ValueError")
