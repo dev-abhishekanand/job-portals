@@ -31,6 +31,9 @@ def build_parser():
     digest = subparsers.add_parser("digest", help="Show newly discovered shortlisted jobs.")
     digest.add_argument("--days", type=int, default=1)
 
+    followups = subparsers.add_parser("follow-ups", help="Show overdue and upcoming follow-ups.")
+    followups.add_argument("--days", type=int, default=7)
+
     export = subparsers.add_parser("export", help="Export saved jobs to CSV.")
     export.add_argument("--output", default="data/jobs_export.csv")
     export.add_argument("--shortlisted-only", action="store_true")
@@ -89,6 +92,11 @@ def main():
         groups = tracker.new_matches(args.days)
         print_jobs(f"NEW STRONG MATCHES - LAST {args.days} DAY(S)", groups["strong"])
         print_jobs(f"NEW POTENTIAL MATCHES - LAST {args.days} DAY(S)", groups["potential"])
+    elif args.command == "follow-ups":
+        if args.days < 0:
+            raise SystemExit("--days cannot be negative.")
+        jobs = tracker.upcoming_follow_ups(args.days)
+        print_jobs(f"OVERDUE / UPCOMING FOLLOW-UPS (NEXT {args.days} DAYS)", jobs)
     elif args.command == "export":
         count = tracker.export_csv(args.output, args.shortlisted_only)
         print(f"Exported {count} jobs to {Path(args.output).resolve()}")
