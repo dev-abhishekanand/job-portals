@@ -41,3 +41,4 @@ data/*.db
 data/*.sqlite
 data/*.sqlite3
 data/*.csv
+data/*_status.json
