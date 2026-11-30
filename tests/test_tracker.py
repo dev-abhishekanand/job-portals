@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from tracking.store import JobTracker
 
 
@@ -125,13 +127,13 @@ def test_follow_up_reminders_include_due_dates(tmp_path):
     tracker.update_application(
         item["job"]["job_url"],
         "applied",
-        follow_up_date="2026-12-01",
+        follow_up_date=(datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat(),
     )
 
     reminders = tracker.upcoming_follow_ups(days=7)
 
     assert len(reminders) == 1
-    assert reminders[0]["follow_up_date"] == "2026-12-01"
+    assert reminders[0]["follow_up_date"] == (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
 
 
 def test_invalid_application_status_is_rejected(tmp_path):
