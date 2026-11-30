@@ -13,10 +13,12 @@ def normalize_workplace_type(value, is_remote=False):
     """Normalize Ashby workplace metadata."""
     workplace = str(value or "").strip().lower()
 
-    if is_remote or workplace == "remote":
-        return "Remote"
+    # Ashby sets isRemote=true for both Remote and Hybrid; the explicit
+    # workplaceType must take precedence to avoid misclassifying Hybrid.
     if workplace == "hybrid":
         return "Hybrid"
+    if workplace == "remote" or is_remote:
+        return "Remote"
     if workplace in ("onsite", "on-site", "on site"):
         return "Onsite"
     return ""
@@ -83,6 +85,11 @@ def fetch_jobs(board_name, company_name="", timeout=20):
 
     for raw_job in raw_jobs:
         if not isinstance(raw_job, dict):
+            continue
+
+        # Ashby's public board may expose unlisted direct-link postings;
+        # keep the discovery feed limited to jobs shown on the public board.
+        if raw_job.get("isListed") is False:
             continue
 
         description = (
