@@ -63,7 +63,10 @@ def fetch_jobs(board_slug, company_name="", timeout=25, max_pages=10,
                 ident = str(url)
             if not title or not url:
                 continue
-            location = data.get("location") or data.get("locations") or ""
+            location = (
+                data.get("location") or data.get("locations")
+                or data.get("street_address") or data.get("city") or ""
+            )
             if isinstance(location, list):
                 location = "; ".join(
                     str(item.get("name") or item.get("city") or item)
