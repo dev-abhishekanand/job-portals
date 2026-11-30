@@ -84,3 +84,33 @@ def test_verify_requires_structured_jobs(monkeypatch):
     monkeypatch.setattr(custom_career_site, "fetch_jobs", lambda url: [])
     with pytest.raises(RuntimeError, match="no JobPosting JSON-LD"):
         custom_career_site.verify_company("https://careers.example.com")
+
+
+def test_follows_same_site_job_links_from_career_page(monkeypatch):
+    posting = {
+        "@type": "JobPosting",
+        "title": "React Engineer",
+        "identifier": {"value": "R-9"},
+        "url": "https://careers.example.com/jobs/R-9",
+        "description": "React and TypeScript",
+    }
+    detail = '<script type="application/ld+json">' + json.dumps(posting) + "</script>"
+    calls = []
+
+    def fake_fetch(url, timeout):
+        calls.append(url)
+        if url.endswith("sitemap.xml"):
+            raise RuntimeError("missing sitemap")
+        if url == "https://careers.example.com/careers":
+            return '<a href="/jobs/R-9">React Engineer</a>'
+        if url == "https://careers.example.com/jobs/R-9":
+            return detail
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(custom_career_site, "_fetch", fake_fetch)
+    monkeypatch.setattr(custom_career_site.time, "sleep", lambda seconds: None)
+    jobs = custom_career_site.fetch_jobs("https://careers.example.com/careers")
+
+    assert len(jobs) == 1
+    assert jobs[0]["title"] == "React Engineer"
+    assert "https://careers.example.com/jobs/R-9" in calls
