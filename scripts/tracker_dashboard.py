@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -17,6 +17,14 @@ from tracking.store import APPLICATION_STATUSES, JobTracker
 
 def esc(value):
     return html.escape(str(value or ""), quote=True)
+
+
+def safe_link(value):
+    try:
+        parsed = urlsplit(str(value or ""))
+        return esc(value) if parsed.scheme.lower() in ("http", "https") and parsed.netloc else "#"
+    except ValueError:
+        return "#"
 
 
 def render_page(tracker, token, search="", status="all"):
@@ -65,7 +73,7 @@ def render_page(tracker, token, search="", status="all"):
         rows.append(f"""
         <tr>
           <td><b>{esc(job["title"])}</b><small>{esc(job["company"])} · {esc(job["location"])}</small>
-              <a href="{esc(job["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></td>
+              <a href="{safe_link(job["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></td>
           <td><span class="pill">{esc(labels.get(current, current))}</span>
               <small>Match: {esc(job["match_status"])} · Score: {job["score"]}/100</small></td>
           <td>{esc(job.get("applied_at") or "—")}<small>Follow-up: {esc(job.get("follow_up_date") or "—")}</small></td>
