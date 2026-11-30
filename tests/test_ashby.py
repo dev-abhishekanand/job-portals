@@ -81,6 +81,45 @@ def test_ashby_remote_boolean_is_normalized():
     assert job["workplace_type"] == "Remote"
 
 
+def test_hybrid_is_not_misclassified_as_remote_when_is_remote_is_true():
+    payload = {
+        "jobs": [{
+            "id": "hybrid-1",
+            "title": "Frontend Engineer",
+            "location": "Pune, India",
+            "isRemote": True,
+            "workplaceType": "Hybrid",
+            "descriptionPlain": "React and TypeScript"
+        }]
+    }
+
+    with patch("urllib.request.urlopen", return_value=response(payload)):
+        job = fetch_jobs("example")[0]
+
+    assert job["workplace_type"] == "Hybrid"
+
+
+def test_unlisted_postings_are_skipped():
+    payload = {
+        "jobs": [{
+            "id": "unlisted-1",
+            "title": "Private listing",
+            "isListed": False,
+            "descriptionPlain": "React"
+        }, {
+            "id": "listed-1",
+            "title": "Public listing",
+            "isListed": True,
+            "descriptionPlain": "React"
+        }]
+    }
+
+    with patch("urllib.request.urlopen", return_value=response(payload)):
+        jobs = fetch_jobs("example")
+
+    assert [job["title"] for job in jobs] == ["Public listing"]
+
+
 def test_invalid_ashby_board_name_is_rejected():
     with pytest.raises(ValueError, match="Invalid Ashby"):
         fetch_jobs("../invalid")
