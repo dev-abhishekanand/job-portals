@@ -10,6 +10,28 @@ from discovery.parser import normalize_job
 BASE_URL = "https://api.lever.co/v0/postings"
 
 
+def _flatten_description(value) -> str:
+    """Extract readable text from Lever's string or nested section values."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, list):
+        return " ".join(
+            text for text in (_flatten_description(item) for item in value)
+            if text
+        )
+    if isinstance(value, dict):
+        parts = []
+        for key in ("text", "content", "description", "title", "value"):
+            if key in value:
+                text = _flatten_description(value[key])
+                if text:
+                    parts.append(text)
+        return " ".join(parts)
+    return ""
+
+
 def normalize_workplace_type(value: str) -> str:
     """Convert Lever workplace labels to the project's standard labels."""
     workplace = str(value or "").strip().lower()
@@ -119,21 +141,21 @@ def fetch_jobs(
         )
 
         if additional:
-            description_parts.append(str(additional))
+            description_parts.append(_flatten_description(additional))
 
         # Requirements and responsibilities
         for section in raw_job.get("lists") or []:
             if not isinstance(section, dict):
                 continue
 
-            heading = section.get("text") or ""
-            content = section.get("content") or ""
+            heading = _flatten_description(section.get("text") or "")
+            content = _flatten_description(section.get("content") or "")
 
             if heading:
-                description_parts.append(str(heading))
+                description_parts.append(heading)
 
             if content:
-                description_parts.append(str(content))
+                description_parts.append(content)
 
         description = " ".join(description_parts)
 
