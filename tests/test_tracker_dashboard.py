@@ -182,7 +182,5 @@ def test_dashboard_shows_daily_priority_shortlist(tmp_path):
     page = render_page(tracker, "token")
 
     assert "Today's priority shortlist" in page
-    assert "Priority " in page
-    assert "React Developer" in page
-    assert "Review job" in page
-    assert "Prepare application" in page
+    assert "Only jobs with a verified source posting date" in page
+    assert "No un-applied strong or potential matches yet" in page
