@@ -127,7 +127,6 @@ def render_page(tracker, token, search="", status="all"):
         f'<option value="{key}" {"selected" if key == status else ""}>{esc(labels[key])}</option>'
         for key in APPLICATION_STATUSES
     )
-    today = date.today().isoformat()
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>My Job Tracker</title>
@@ -311,7 +310,7 @@ def create_handler(tracker, token):
                 else:
                     self._send("Not found", 404)
                     return
-            except (ValueError, UnicodeDecodeError) as error:
+            except (ValueError, UnicodeDecodeError, RuntimeError, OSError, FileNotFoundError) as error:
                 self._send(f"<h2>Could not save</h2><p>{esc(error)}</p><a href='/'>Return to dashboard</a>", 400)
                 return
             self.send_response(303)
