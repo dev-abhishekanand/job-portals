@@ -9,6 +9,7 @@ from discovery.greenhouse import fetch_jobs as fetch_greenhouse
 from discovery.lever import fetch_jobs as fetch_lever
 from discovery.ashby import fetch_jobs as fetch_ashby
 from discovery.smartrecruiters import verify_company as verify_smartrecruiters
+from discovery.workable import fetch_jobs as fetch_workable
 
 
 def main():
@@ -20,6 +21,7 @@ def main():
         "greenhouse": fetch_greenhouse,
         "lever": fetch_lever,
         "ashby": fetch_ashby,
+        "workable": fetch_workable,
     }
 
     print("\n========== COMPANY REGISTRY VERIFICATION ==========")
