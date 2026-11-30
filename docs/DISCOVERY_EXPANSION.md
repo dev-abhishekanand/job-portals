@@ -73,7 +73,7 @@ A page being reachable does not mean its job data is extractable. Many employer-
 
 ### Direct company career pages added as candidates
 
-The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other seven are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
+The following employer-owned career pages were added. Amazon has a dedicated public-feed adapter and is active; the other six are `active=false` until local verification confirms that the public page exposes usable JobPosting structured data:
 
 - Amazon — dedicated JSON feed adapter; https://www.amazon.jobs/en/search?country%5B%5D=IND
 - Apple — https://jobs.apple.com/en-in/search?location=india-INDC
@@ -127,10 +127,21 @@ The endpoint and its pagination quirks were cross-checked against public, recent
 
 The research surfaced additional employer-specific systems worth implementing as separate connectors rather than pretending they are generic JSON-LD sites:
 
-- Atlassian: public `/endpoint/careers/listings` JSON feed.
 - Microsoft: Eightfold public search endpoint on its careers host.
 - Apple: server-rendered results with a client-side hydration payload; a documented search POST requires a CSRF token, so do not treat it as a simple anonymous JSON API.
 - Google: internal RPC endpoint; higher maintenance risk than a stable public API.
 - Intuit: employer-owned search site; endpoint needs inspection before an adapter is added.
 
 These are candidates for subsequent company-specific adapters. Do not add guessed endpoints or mark them active before local verification.
+
+
+### Dedicated custom-system adapter: Atlassian
+
+Atlassian's employer-owned careers page calls a public JSON listings endpoint:
+
+- `GET https://www.atlassian.com/endpoint/careers/listings`
+- The response is a JSON array with job IDs, titles, location strings and candidate-facing posting/application URLs.
+- The adapter validates the official careers host, normalizes the listings and retains the employer's job URL.
+- The listing feed does not reliably provide full job descriptions or a true publication date, so skill/experience matching may be less precise than on feeds with full descriptions.
+
+This endpoint and response shape were checked against a public provider implementation that identifies it as the same feed used by Atlassian's own career page. Verify it locally before relying on it.
