@@ -85,7 +85,10 @@ def render_page(tracker, token, search="", status="all"):
         history_html = "".join(
             f'<li><b>{esc(labels.get(event["status"], event["status"]))}</b> · '
             f'{esc(event["changed_at"][:16].replace("T", " "))}'
-            f'{("<br>" + esc(event["notes"])) if event["notes"] else ""}</li>'
+            f'<small>Applied: {esc(event.get("applied_at") or "—")} · Follow-up: {esc(event.get("follow_up_date") or "—")}</small>'
+            f'<small>Via: {esc(event.get("applied_via") or "—")} · Application ID: {esc(event.get("application_id") or "—")}</small>'
+            f'<small>Recruiter: {esc(event.get("recruiter") or "—")} · Resume: {esc(event.get("resume_version") or "—")}</small>'
+            f'{("<p>" + esc(event["notes"]) + "</p>") if event["notes"] else ""}</li>'
             for event in history
         ) or "<li>No status changes yet.</li>"
         rows.append(f"""
