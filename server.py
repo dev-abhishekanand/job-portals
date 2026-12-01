@@ -93,6 +93,17 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             write_json("action_queue.json", queue)
             return self._send_json(200, {"ok": True})
 
+        if parsed.path == "/api/jobs/status":
+            url = data.get("url")
+            new_status = data.get("status")
+            applied = read_json("applied_jobs.json", [])
+            for job in applied:
+                if job.get("url") == url and (not data.get("title") or job.get("title") == data.get("title")):
+                    job["status"] = new_status
+                    break
+            write_json("applied_jobs.json", applied)
+            return self._send_json(200, {"ok": True})
+
         if parsed.path == "/api/run":
             cmd_key = data.get("command")
             if cmd_key not in ALLOWED_COMMANDS:

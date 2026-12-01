@@ -49,6 +49,16 @@ interface DashboardState {
   updated_at: string;
 }
 
+const JOB_STATUSES = [
+  "Submitted",
+  "HR Call",
+  "Tech Round 1",
+  "Tech Round 2",
+  "Final Round",
+  "Offer",
+  "Rejected",
+];
+
 const DAILY_TASKS = [
   {
     id: "task-naukri-bump",
@@ -97,6 +107,7 @@ const FALLBACK_URLS: Record<string, string> = {
 
 const STORAGE_KEY_DONE = "job_dashboard_done_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
+const STORAGE_KEY_STATUS = "job_dashboard_job_status_v1";
 
 export default function App() {
   const [state, setState] = useState<DashboardState>({
@@ -107,6 +118,8 @@ export default function App() {
   });
   const [isLocalBackend, setIsLocalBackend] = useState(false);
   const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply">("all");
+  const [jobSearch, setJobSearch] = useState("");
+  const [portalFilter, setPortalFilter] = useState("All");
   const [toast, setToast] = useState<string | null>(null);
   const [routineDone, setRoutineDone] = useState<string[]>(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -128,27 +141,39 @@ export default function App() {
       setState(data);
     } catch {
       setIsLocalBackend(false);
-      const [appliedRes, queueRes, postsRes] = await Promise.all([
-        fetch("./data/applied_jobs.json"),
-        fetch("./data/action_queue.json"),
-        fetch("./data/posts_queue.json"),
-      ]);
-      const applied_jobs: AppliedJob[] = await appliedRes.json();
-      const rawQueue: ActionItem[] = await queueRes.json();
-      const posts_queue: PostItem[] = await postsRes.json();
+      try {
+        const [appliedRes, queueRes, postsRes] = await Promise.all([
+          fetch("./data/applied_jobs.json"),
+          fetch("./data/action_queue.json"),
+          fetch("./data/posts_queue.json"),
+        ]);
+        const rawApplied: AppliedJob[] = await appliedRes.json();
+        const rawQueue: ActionItem[] = await queueRes.json();
+        const posts_queue: PostItem[] = await postsRes.json();
 
-      const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
-      const action_queue = rawQueue.map((item) => ({
-        ...item,
-        done: item.done || savedDone.includes(item.id),
-      }));
+        const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
+        const savedStatuses: Record<string, string> = JSON.parse(
+          localStorage.getItem(STORAGE_KEY_STATUS) || "{}"
+        );
 
-      setState({
-        applied_jobs,
-        action_queue,
-        posts_queue,
-        updated_at: "GitHub Pages (Static + LocalStorage)",
-      });
+        const action_queue = rawQueue.map((item) => ({
+          ...item,
+          done: item.done || savedDone.includes(item.id),
+        }));
+        const applied_jobs = rawApplied.map((job) => ({
+          ...job,
+          status: savedStatuses[`${job.url}::${job.title}`] || job.status,
+        }));
+
+        setState({
+          applied_jobs,
+          action_queue,
+          posts_queue,
+          updated_at: "GitHub Pages (Static + LocalStorage)",
+        });
+      } catch {
+        setState((prev) => ({ ...prev, updated_at: "Offline / Data unavailable" }));
+      }
     }
   };
 
@@ -223,11 +248,49 @@ export default function App() {
     }));
   };
 
+  const updateJobStatus = async (job: AppliedJob, status: string) => {
+    if (isLocalBackend) {
+      await fetch("/api/jobs/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: job.url, title: job.title, status }),
+      });
+      loadState();
+      notify(`Updated status → ${status}`);
+      return;
+    }
+
+    const savedStatuses: Record<string, string> = JSON.parse(
+      localStorage.getItem(STORAGE_KEY_STATUS) || "{}"
+    );
+    savedStatuses[`${job.url}::${job.title}`] = status;
+    localStorage.setItem(STORAGE_KEY_STATUS, JSON.stringify(savedStatuses));
+    setState((prev) => ({
+      ...prev,
+      applied_jobs: prev.applied_jobs.map((j) =>
+        j.url === job.url && j.title === job.title ? { ...j, status } : j
+      ),
+    }));
+    notify(`Updated status → ${status}`);
+  };
+
   const pendingCount = state.action_queue.filter((i) => !i.done).length;
   const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
   const filteredQueue = state.action_queue.filter(
     (item) => queueFilter === "all" || item.type === queueFilter
   );
+
+  const portals = ["All", ...Array.from(new Set(state.applied_jobs.map((j) => j.portal)))];
+  const filteredJobs = state.applied_jobs.filter((j) => {
+    const matchesPortal = portalFilter === "All" || j.portal === portalFilter;
+    const q = jobSearch.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      j.title.toLowerCase().includes(q) ||
+      j.company.toLowerCase().includes(q) ||
+      (j.location || "").toLowerCase().includes(q);
+    return matchesPortal && matchesSearch;
+  });
 
   return (
     <div className="container">
@@ -411,7 +474,27 @@ export default function App() {
       </section>
 
       <section>
-        <h2>Applied Jobs Tracker ({state.applied_jobs.length})</h2>
+        <div className="section-head">
+          <h2>Applied Jobs Tracker ({filteredJobs.length})</h2>
+          <div className="filters">
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Search role, company, location..."
+              value={jobSearch}
+              onChange={(e) => setJobSearch(e.target.value)}
+            />
+            {portals.map((p) => (
+              <button
+                key={p}
+                className={`btn-ghost ${portalFilter === p ? "active" : ""}`}
+                onClick={() => setPortalFilter(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
         <table>
           <thead>
             <tr>
@@ -425,13 +508,25 @@ export default function App() {
             </tr>
           </thead>
           <tbody>
-            {state.applied_jobs.map((j, idx) => (
+            {filteredJobs.map((j, idx) => (
               <tr key={`${j.url}-${idx}`}>
                 <td>{j.portal}</td>
                 <td>{j.title}</td>
                 <td>{j.company}</td>
                 <td>{j.location || "-"}</td>
-                <td>{j.status}</td>
+                <td>
+                  <select
+                    className="status-select"
+                    value={j.status}
+                    onChange={(e) => updateJobStatus(j, e.target.value)}
+                  >
+                    {JOB_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </td>
                 <td>{j.date || "-"}</td>
                 <td>
                   <a href={j.url} target="_blank" rel="noreferrer">

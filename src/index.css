@@ -187,3 +187,20 @@ a { color: var(--accent); }
   color: #f87171;
   font-weight: 700;
 }
+.search-input {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 0.86rem;
+  min-width: 220px;
+}
+.status-select {
+  background: #0f172a;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+}
