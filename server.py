@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import urllib.parse
 import webbrowser
 from datetime import datetime, timedelta
@@ -140,6 +141,57 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             followups = [f for f in read_json("followup_queue.json", []) if f.get("id") != item_id]
             write_json("followup_queue.json", followups)
             return self._send_json(200, {"ok": True})
+
+        if parsed.path == "/api/queue/add":
+            item = data.get("item") or {}
+            item["url"] = canonical_url(item.get("url", "")) or item.get("url", "")
+            queue = read_json("action_queue.json", [])
+            applied = read_json("applied_jobs.json", [])
+            followups = read_json("followup_queue.json", [])
+            if is_duplicate(item, queue + applied + followups):
+                return self._send_json(200, {"ok": True, "duplicate": True})
+            queue.insert(0, item)
+            write_json("action_queue.json", queue)
+            return self._send_json(200, {"ok": True, "duplicate": False})
+
+        if parsed.path == "/api/draft/create":
+            to_email = data.get("to", "").strip()
+            subject = data.get("subject", "").strip()
+            html_body = data.get("html_body", "").strip()
+            resume_path = os.path.join(BASE_DIR, "Abhishek_Anand_Frontend_Resume.pdf")
+            if not os.path.exists(resume_path):
+                resume_path = os.path.join(BASE_DIR, "Abhishek_Anand_Resume.pdf")
+            if not to_email or not html_body:
+                return self._send_json(400, {"ok": False, "error": "Missing recipient or body"})
+            with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tf:
+                tf.write(html_body)
+                tmp_path = tf.name
+            try:
+                res = subprocess.run(
+                    [
+                        "gmail",
+                        "mutate",
+                        "create-draft",
+                        "--to",
+                        to_email,
+                        "--subject",
+                        subject,
+                        "--body-file",
+                        tmp_path,
+                        "--html",
+                        "--file",
+                        resume_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    shell=True,
+                )
+                ok = res.returncode == 0
+                return self._send_json(200 if ok else 500, {"ok": ok, "output": res.stdout.strip() or res.stderr.strip()})
+            finally:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
 
         if parsed.path == "/api/jobs/status":
             url = data.get("url")

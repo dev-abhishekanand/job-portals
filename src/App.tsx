@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   CheckCircle2,
@@ -285,6 +285,77 @@ const buildReferralUrl = (company: string) =>
 const buildReferralPitch = (job: AppliedJob) =>
   `Hi, I noticed an opening for ${job.title} at ${job.company}. I have 3.5+ yrs in React.js, Next.js & TypeScript (0-day notice). Would you be open to referring me?`;
 
+const SKILL_LIST = [
+  "React",
+  "Next.js",
+  "TypeScript",
+  "JavaScript",
+  "Redux",
+  "TanStack Query",
+  "GraphQL",
+  "WebSockets",
+  "Tailwind",
+  "Node.js",
+  "Jest",
+];
+
+function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
+  const text = raw.trim();
+  if (!text) return null;
+
+  const emailMatches = Array.from(
+    new Set(
+      (text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).filter(
+        (e) => !/noreply|no-reply|unsubscribe|example\.com/i.test(e)
+      )
+    )
+  );
+  const urlMatches = Array.from(
+    new Set((text.match(/https?:\/\/[^\s<>"')\]]+/g) || []).map((u) => u.replace(/[.,;!?]+$/, "")))
+  );
+
+  const matchedSkills = SKILL_LIST.filter((s) => new RegExp(s.replace(".", "\\."), "i").test(text));
+  const firstLine = text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "Frontend / React Role";
+  const roleGuess = firstLine.length > 72 ? firstLine.slice(0, 72) + "..." : firstLine;
+
+  const expMatch = text.match(/(\d+)\s*\+?\s*(?:years|yrs)/i);
+  const minExp = expMatch ? parseInt(expMatch[1], 10) : null;
+  const highExpWarning = minExp !== null && minExp >= 6;
+
+  const primaryUrl = urlMatches[0] || "";
+  const primaryEmail = emailMatches[0] || "";
+  const isDuplicate = primaryUrl ? existingUrls.has(canonicalUrl(primaryUrl)) : false;
+
+  const stackText = matchedSkills.length > 0 ? matchedSkills.join(", ") : "React.js, Next.js, TypeScript";
+  const htmlEmail = `<p>Hi Hiring Team,</p>
+<p>I saw your hiring post for <strong>${roleGuess}</strong>. I bring <strong>3.5+ years of production experience</strong> in ${stackText}.</p>
+<p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>
+<p>Best regards,<br>
+<strong>Abhishek Anand</strong><br>
++91-8839617601 | <a href="mailto:abhishek.anand.7601@gmail.com">abhishek.anand.7601@gmail.com</a><br>
+Portfolio: <a href="https://dev-abhishekanand.github.io/">https://dev-abhishekanand.github.io/</a><br>
+LinkedIn: <a href="https://www.linkedin.com/in/abhishekreactdeveloper/">https://www.linkedin.com/in/abhishekreactdeveloper/</a></p>`;
+
+  const plainEmail = `Hi Hiring Team,\n\nI saw your hiring post for ${roleGuess}. I bring 3.5+ years of production experience in ${stackText}.\n\nI am available immediately (0 days notice). My resume is attached below. Looking forward to hearing from you!\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
+
+  const dmPitch = `Hi, saw your ${roleGuess.slice(0, 35)} post. I have 3.5+ yrs in ${stackText.slice(0, 40)} with 0-day notice. Would love to connect!`.slice(0, 200);
+
+  return {
+    emails: emailMatches,
+    urls: urlMatches,
+    primaryEmail,
+    primaryUrl,
+    matchedSkills,
+    roleGuess,
+    highExpWarning,
+    minExp,
+    isDuplicate,
+    htmlEmail,
+    plainEmail,
+    dmPitch,
+  };
+}
+
 export default function App() {
   const [state, setState] = useState<DashboardState>({
     applied_jobs: [],
@@ -297,6 +368,7 @@ export default function App() {
   const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply" | "gmail">("all");
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
+  const [pasteText, setPasteText] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [routineDone, setRoutineDone] = useState<string[]>(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -529,6 +601,66 @@ export default function App() {
     notify(`Updated status → ${status}`);
   };
 
+  const existingUrls = useMemo(() => {
+    const all = [
+      ...state.applied_jobs.map((j) => canonicalUrl(j.url)),
+      ...state.action_queue.map((q) => canonicalUrl(q.url)),
+      ...state.followup_queue.map((f) => canonicalUrl(f.url)),
+    ];
+    return new Set(all.filter((u) => u && !u.includes("instahyre.com/candidate/opportunities")));
+  }, [state.applied_jobs, state.action_queue, state.followup_queue]);
+
+  const analyzed = useMemo(() => analyzeHiringPost(pasteText, existingUrls), [pasteText, existingUrls]);
+
+  const handleCreateGmailDraft = async () => {
+    if (!analyzed?.primaryEmail) return;
+    if (!isLocalBackend) {
+      notify("Use Open Email on GitHub Pages, or run start_dashboard.bat for auto Gmail Draft with PDF.");
+      return;
+    }
+    const res = await fetch("/api/draft/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: analyzed.primaryEmail,
+        subject: `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
+        html_body: analyzed.htmlEmail,
+      }),
+    });
+    const data = await res.json();
+    notify(data.ok ? `Gmail Draft created for ${analyzed.primaryEmail} (Resume attached)!` : `Error: ${data.output}`);
+  };
+
+  const handleAddAnalyzedToQueue = async () => {
+    if (!analyzed) return;
+    const newItem: ActionItem = {
+      id: `paste-${Date.now()}`,
+      type: analyzed.primaryEmail && !analyzed.primaryUrl ? "outreach" : "apply",
+      portal: analyzed.primaryUrl ? "Pasted Link" : "Pasted Post",
+      title: analyzed.roleGuess,
+      company: analyzed.primaryEmail || "Direct Post",
+      email: analyzed.primaryEmail || null,
+      url: analyzed.primaryUrl || "https://www.linkedin.com/feed/",
+      pitch: analyzed.dmPitch,
+      done: false,
+    };
+    if (isLocalBackend) {
+      const res = await fetch("/api/queue/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item: newItem }),
+      });
+      const data = await res.json();
+      notify(data.duplicate ? "Already in your tracker/queue!" : "Added to queue!");
+      loadState();
+      setPasteText("");
+      return;
+    }
+    setState((prev) => ({ ...prev, action_queue: [newItem, ...prev.action_queue] }));
+    notify("Added to session queue!");
+    setPasteText("");
+  };
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const gmailItems = state.action_queue.filter(isGmailItem);
   const nonGmailItems = state.action_queue.filter((i) => !isGmailItem(i));
@@ -683,6 +815,82 @@ export default function App() {
           </a>
         ))}
       </div>
+
+      <section>
+        <div className="section-head">
+          <h2>Quick Paste &amp; Auto-Analyze Hiring Post</h2>
+          {pasteText && (
+            <button className="btn-ghost" onClick={() => setPasteText("")}>
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="paste-box">
+          <textarea
+            className="paste-textarea"
+            placeholder="Paste any LinkedIn hiring post, WhatsApp/Telegram forward, company career link, or JD here—auto-analyzes skills, emails & apply links instantly..."
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+          />
+          {analyzed && (
+            <div className="analysis-card">
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <span className="badge">
+                  {analyzed.matchedSkills.length >= 2 ? "Strong Fit" : "Review Fit"} ({analyzed.matchedSkills.length} skills)
+                </span>
+                {analyzed.highExpWarning && (
+                  <span className="badge badge-due">Warning: Asks {analyzed.minExp}+ yrs</span>
+                )}
+                {analyzed.isDuplicate && (
+                  <span className="badge badge-due">Already in Applied / Queue</span>
+                )}
+                <strong>{analyzed.roleGuess}</strong>
+              </div>
+              {analyzed.matchedSkills.length > 0 && (
+                <div className="skill-pills">
+                  {analyzed.matchedSkills.map((s) => (
+                    <span key={s} className="skill-pill">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="card-meta">
+                {analyzed.primaryEmail ? `Email: ${analyzed.emails.join(", ")}` : "No email detected"} &bull;{" "}
+                {analyzed.primaryUrl ? `Link: ${analyzed.primaryUrl}` : "No apply link detected"}
+              </div>
+              <div className="actions">
+                {analyzed.primaryUrl && (
+                  <a className="btn btn-primary" href={analyzed.primaryUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink size={13} /> Open &amp; Apply
+                  </a>
+                )}
+                {analyzed.primaryEmail && (
+                  <>
+                    <button className="btn-amber" onClick={handleCreateGmailDraft}>
+                      <Mail size={13} /> Create Gmail Draft (with Resume)
+                    </button>
+                    <a
+                      className="btn btn-ghost"
+                      href={`mailto:${analyzed.primaryEmail}?subject=${encodeURIComponent(
+                        `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`
+                      )}&body=${encodeURIComponent(analyzed.plainEmail)}`}
+                    >
+                      <Mail size={13} /> Open Mail App
+                    </a>
+                    <button className="btn-ghost" onClick={() => copyText(analyzed.plainEmail)}>
+                      <Copy size={13} /> Copy Email
+                    </button>
+                  </>
+                )}
+                <button className="btn-green" onClick={handleAddAnalyzedToQueue}>
+                  <CheckCircle2 size={13} /> Add to Queue
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       <section>
         <div className="section-head">
