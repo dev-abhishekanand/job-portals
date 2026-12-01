@@ -321,6 +321,44 @@ const SKILL_LIST = [
   "Jest",
 ];
 
+function extractCompanyAndName(text: string, email: string) {
+  let firstName = "Hiring Team";
+  let company = "";
+
+  if (email) {
+    const [local, domain] = email.split("@");
+    const genericLocals = /^(hr|jobs|careers|career|talent|recruitment|recruiting|techrecruiter|info|hello|contact|apply|admin|support)$/i;
+    const cleanLocal = local.split(/[._-]/)[0];
+    if (cleanLocal && !genericLocals.test(cleanLocal) && cleanLocal.length >= 2) {
+      firstName = cleanLocal.charAt(0).toUpperCase() + cleanLocal.slice(1).toLowerCase();
+    }
+    const freeDomains = /^(gmail|yahoo|outlook|hotmail|icloud|protonmail|rediffmail)\./i;
+    if (domain && !freeDomains.test(domain)) {
+      const baseDomain = domain.split(".")[0];
+      company = baseDomain.charAt(0).toUpperCase() + baseDomain.slice(1);
+    }
+  }
+
+  const atMatch = text.match(/(?:at|@|company\s*[:|-])\s*([A-Z][A-Za-z0-9&.\s]{2,32})/i);
+  if (atMatch && !atMatch[1].includes(".com")) {
+    const cand = atMatch[1].split(/[,\n|•(]/)[0].trim();
+    if (cand.length >= 2 && cand.length <= 35 && !/^(react|next|frontend|india|remote)/i.test(cand)) {
+      company = cand;
+    }
+  }
+
+  return { firstName, company: company || "your team" };
+}
+
+function extractCleanRole(text: string) {
+  const roleRegex = /(?:Senior\s+|Jr\.?\s+|Lead\s+)?(?:React\.?js|Next\.?js|Frontend|Front-End|Front End|Full[- ]?Stack|MERN|UI)\s+(?:Developer|Engineer|Architect|Specialist)/i;
+  const m = text.match(roleRegex);
+  if (m) return m[0].trim();
+  const firstLine = text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "React.js / Frontend Developer";
+  const cleaned = firstLine.replace(/^(we are hiring|hiring|urgent requirement|looking for)[:\s-]*/i, "").trim();
+  return cleaned.length > 60 ? cleaned.slice(0, 60) + "..." : cleaned;
+}
+
 function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
   const text = raw.trim();
   if (!text) return null;
@@ -337,8 +375,7 @@ function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
   );
 
   const matchedSkills = SKILL_LIST.filter((s) => new RegExp(s.replace(".", "\\."), "i").test(text));
-  const firstLine = text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "Frontend / React Role";
-  const roleGuess = firstLine.length > 72 ? firstLine.slice(0, 72) + "..." : firstLine;
+  const roleGuess = extractCleanRole(text);
 
   const expMatch = text.match(/(\d+)\s*\+?\s*(?:years|yrs)/i);
   const minExp = expMatch ? parseInt(expMatch[1], 10) : null;
@@ -348,26 +385,39 @@ function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
   const primaryEmail = emailMatches[0] || "";
   const isDuplicate = primaryUrl ? existingUrls.has(canonicalUrl(primaryUrl)) : false;
 
+  const { firstName, company } = extractCompanyAndName(text, primaryEmail);
+  const asksDetails = /(total\s*exp|relevant\s*exp|current\s*city|current\s*location|notice\s*period|ctc|preferred\s*location)/i.test(text);
+
   const stackText =
     matchedSkills.length > 0 ? matchedSkills.join(", ") : "React.js, Next.js, TypeScript";
-  const htmlEmail = `<p>Hi Hiring Team,</p>
-<p>I saw your hiring post for <strong>${roleGuess}</strong>. I bring <strong>3.5+ years of production experience</strong> in ${stackText}.</p>
-<p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>
+
+  const detailsPlain = asksDetails
+    ? `\n\nQuick Details:\n• Total Experience: 3.5+ years\n• Relevant React.js / Next.js Experience: 3.5+ years\n• Current City: Noida (Open to Remote / Bengaluru / Pune / Hyderabad / NCR)\n• Notice Period: Immediate Joiner (0 days)\n• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)`
+    : "";
+  const detailsHtml = asksDetails
+    ? `<p><strong>Quick Details:</strong><br>• Total Experience: 3.5+ years<br>• Relevant React.js / Next.js Experience: 3.5+ years<br>• Current City: Noida (Open to Remote / Bengaluru / Pune / Hyderabad / NCR)<br>• Notice Period: Immediate Joiner (0 days)<br>• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)</p>`
+    : "";
+
+  const htmlEmail = `<p>Hi ${firstName},</p>
+<p>I saw your hiring post for <strong>${roleGuess}</strong>${company !== "your team" ? ` at ${company}` : ""}. I bring <strong>3.5+ years of production experience</strong> in ${stackText}.</p>
+<p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>${detailsHtml}
 <p>Best regards,<br>
 <strong>Abhishek Anand</strong><br>
 +91-8839617601 | <a href="mailto:abhishek.anand.7601@gmail.com">abhishek.anand.7601@gmail.com</a><br>
 Portfolio: <a href="https://dev-abhishekanand.github.io/">https://dev-abhishekanand.github.io/</a><br>
 LinkedIn: <a href="https://www.linkedin.com/in/abhishekreactdeveloper/">https://www.linkedin.com/in/abhishekreactdeveloper/</a></p>`;
 
-  const plainEmail = `Hi Hiring Team,\n\nI saw your hiring post for ${roleGuess}. I bring 3.5+ years of production experience in ${stackText}.\n\nI am available immediately (0 days notice). My resume is attached below. Looking forward to hearing from you!\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
+  const plainEmail = `Hi ${firstName},\n\nI saw your hiring post for ${roleGuess}${company !== "your team" ? ` at ${company}` : ""}. I bring 3.5+ years of production experience in ${stackText}.\n\nI am available immediately (0 days notice). My resume is attached below. Looking forward to hearing from you!${detailsPlain}\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
 
-  const dmPitch = `Hi, saw your ${roleGuess.slice(0, 35)} post. I have 3.5+ yrs in ${stackText.slice(0, 40)} with 0-day notice. Would love to connect!`.slice(0, 200);
+  const dmPitch = `Hi ${firstName === "Hiring Team" ? "there" : firstName}, saw your ${roleGuess.slice(0, 32)} post${company !== "your team" ? ` at ${company}` : ""}. 3.5+ yrs in ${stackText.slice(0, 35)} with 0-day notice. Let's connect!`.slice(0, 200);
 
   return {
     emails: emailMatches,
     urls: urlMatches,
     primaryEmail,
     primaryUrl,
+    firstName,
+    company,
     matchedSkills,
     roleGuess,
     highExpWarning,
@@ -394,6 +444,7 @@ export default function App() {
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
   const [pasteText, setPasteText] = useState("");
+  const [autoAddPaste, setAutoAddPaste] = useState(false);
   const [showScheduledFollowups, setShowScheduledFollowups] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [routineDone, setRoutineDone] = useState<string[]>(() => {
@@ -739,17 +790,22 @@ export default function App() {
     );
   };
 
-  const handleAddAnalyzedToQueue = async () => {
-    if (!analyzed) return;
+  const handleAddAnalyzedToQueue = async (overrideText?: string) => {
+    const target = overrideText ? analyzeHiringPost(overrideText, existingUrls) : analyzed;
+    if (!target) return;
+    const isOutreach = Boolean(target.primaryEmail) || !target.primaryUrl;
     const newItem: ActionItem = {
       id: `paste-${Date.now()}`,
-      type: analyzed.primaryEmail && !analyzed.primaryUrl ? "outreach" : "apply",
-      portal: analyzed.primaryUrl ? "Pasted Link" : "Pasted Post",
-      title: analyzed.roleGuess,
-      company: analyzed.primaryEmail || "Direct Post",
-      email: analyzed.primaryEmail || null,
-      url: analyzed.primaryUrl || "https://www.linkedin.com/feed/",
-      pitch: analyzed.dmPitch,
+      type: isOutreach ? "outreach" : "apply",
+      portal: isOutreach ? "Direct Outreach (Pasted)" : "Pasted Apply Link",
+      title: target.roleGuess,
+      company:
+        target.firstName !== "Hiring Team" && target.company !== "your team"
+          ? `${target.company} — ${target.firstName}`
+          : target.company,
+      email: target.primaryEmail || null,
+      url: target.primaryUrl || "https://www.linkedin.com/feed/",
+      pitch: target.dmPitch,
       done: false,
     };
     if (isLocalBackend) {
@@ -759,13 +815,13 @@ export default function App() {
         body: JSON.stringify({ item: newItem }),
       });
       const data = await res.json();
-      notify(data.duplicate ? "Already in your tracker/queue!" : "Added to queue!");
+      notify(data.duplicate ? "Already in your tracker/queue!" : `Added to ${isOutreach ? "Direct Outreach" : "Portals & Links"}!`);
       loadState();
       setPasteText("");
       return;
     }
     setState((prev) => ({ ...prev, action_queue: [newItem, ...prev.action_queue] }));
-    notify("Added to session queue!");
+    notify(`Added to ${isOutreach ? "Direct Outreach" : "Portals & Links"}!`);
     setPasteText("");
   };
 
@@ -1070,17 +1126,36 @@ export default function App() {
             <div className="panel">
               <div className="section-head">
                 <h2>Quick Paste &amp; Auto-Analyze Hiring Post</h2>
-                {pasteText && (
-                  <button className="btn-ghost" onClick={() => setPasteText("")}>
-                    Clear
-                  </button>
-                )}
+                <div className="filters">
+                  <label className="sub" style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={autoAddPaste}
+                      onChange={(e) => setAutoAddPaste(e.target.checked)}
+                    />
+                    Auto-Add to Queue on Paste
+                  </label>
+                  {pasteText && (
+                    <button className="btn-ghost" onClick={() => setPasteText("")}>
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
               <textarea
                 className="paste-textarea"
                 placeholder="Paste any LinkedIn post, WhatsApp/Telegram forward, company career link, or JD here..."
                 value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPasteText(val);
+                  if (autoAddPaste && val.trim().length > 20) {
+                    const check = analyzeHiringPost(val, existingUrls);
+                    if (check && !check.highExpWarning && !check.isDuplicate) {
+                      handleAddAnalyzedToQueue(val);
+                    }
+                  }
+                }}
               />
               {analyzed && (
                 <div className="analysis-card">
@@ -1139,7 +1214,7 @@ export default function App() {
                         </button>
                       </>
                     )}
-                    <button className="btn-green" onClick={handleAddAnalyzedToQueue}>
+                    <button className="btn-green" onClick={() => handleAddAnalyzedToQueue()}>
                       <CheckCircle2 size={13} /> Add to Queue
                     </button>
                   </div>
@@ -1284,7 +1359,7 @@ export default function App() {
                   className={`btn-ghost ${queueFilter === "apply" ? "active" : ""}`}
                   onClick={() => setQueueFilter("apply")}
                 >
-                  Wellfound / Cutshort ({portalItems.length})
+                  Portals &amp; Links ({portalItems.length})
                 </button>
                 <button
                   className={`btn-ghost ${queueFilter === "closed" ? "active" : ""}`}
