@@ -66,6 +66,7 @@ type NavTab = "overview" | "queues" | "followups" | "applied" | "prep";
 
 const JOB_STATUSES = [
   "Submitted",
+  "Outreach Sent",
   "HR Call",
   "Tech Round 1",
   "Tech Round 2",
@@ -234,6 +235,7 @@ const ATS_LINKS = [
 ];
 
 const STORAGE_KEY_FOLLOWUPS = "job_dashboard_followups_v1";
+const STORAGE_KEY_APPLIED = "job_dashboard_applied_v1";
 const STORAGE_KEY_CLOSED_JOBS = "job_dashboard_closed_jobs_v1";
 const STORAGE_KEY_CLOSED = "job_dashboard_closed_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
@@ -437,6 +439,9 @@ export default function App() {
         const localFollowups: ActionItem[] = JSON.parse(
           localStorage.getItem(STORAGE_KEY_FOLLOWUPS) || "[]"
         );
+        const localApplied: AppliedJob[] = JSON.parse(
+          localStorage.getItem(STORAGE_KEY_APPLIED) || "[]"
+        );
         const localClosedJobs: ActionItem[] = JSON.parse(
           localStorage.getItem(STORAGE_KEY_CLOSED_JOBS) || "[]"
         );
@@ -444,6 +449,13 @@ export default function App() {
         const savedStatuses: Record<string, string> = JSON.parse(
           localStorage.getItem(STORAGE_KEY_STATUS) || "{}"
         );
+
+        const mergedApplied = [...rawApplied];
+        for (const la of localApplied) {
+          if (!mergedApplied.some((a) => canonicalUrl(a.url) === canonicalUrl(la.url) && a.title === la.title)) {
+            mergedApplied.push(la);
+          }
+        }
 
         const movedIds = new Set([
           ...rawFollowups.map((f) => f.id),
@@ -453,12 +465,12 @@ export default function App() {
           ...closedIds,
         ]);
         const appliedUrls = new Set(
-          rawApplied
+          mergedApplied
             .map((a) => canonicalUrl(a.url))
             .filter((u) => u && !u.includes("instahyre.com/candidate/opportunities"))
         );
         const appliedKeys = new Set(
-          rawApplied.map((a) => `${a.company.trim().toLowerCase()}::${a.title.trim().toLowerCase()}`)
+          mergedApplied.map((a) => `${a.company.trim().toLowerCase()}::${a.title.trim().toLowerCase()}`)
         );
 
         const action_queue = rawQueue.filter((item) => {
@@ -472,7 +484,7 @@ export default function App() {
           if (!mergedFollowups.some((f) => f.id === lf.id)) mergedFollowups.push(lf);
         }
         const followup_queue = mergedFollowups.filter((f) => !closedIds.includes(f.id));
-        const applied_jobs = rawApplied.map((job) => ({
+        const applied_jobs = mergedApplied.map((job) => ({
           ...job,
           status: savedStatuses[`${job.url}::${job.title}`] || job.status,
         }));
@@ -566,7 +578,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      notify("Moved to Follow-Ups (+3 days)");
+      notify("Moved to Applied & Follow-Ups (+3 days)");
       loadState();
       return;
     }
@@ -580,17 +592,38 @@ export default function App() {
       completed_at: today,
       follow_up_due: addDays(today, 3),
     };
+    const newApplied: AppliedJob = {
+      portal: item.type === "outreach" ? "Direct Outreach" : item.portal,
+      title: item.title,
+      company: item.company,
+      location: item.location || "",
+      url: canonicalUrl(item.url) || item.url,
+      status: item.type === "outreach" ? "Outreach Sent" : "Submitted",
+      date: today,
+    };
+
     const localFollowups: ActionItem[] = JSON.parse(
       localStorage.getItem(STORAGE_KEY_FOLLOWUPS) || "[]"
     );
     localStorage.setItem(STORAGE_KEY_FOLLOWUPS, JSON.stringify([...localFollowups, moved]));
 
+    const localApplied: AppliedJob[] = JSON.parse(
+      localStorage.getItem(STORAGE_KEY_APPLIED) || "[]"
+    );
+    const isDupApplied = state.applied_jobs.some(
+      (a) => canonicalUrl(a.url) === canonicalUrl(newApplied.url) && a.title === newApplied.title
+    );
+    if (!isDupApplied) {
+      localStorage.setItem(STORAGE_KEY_APPLIED, JSON.stringify([...localApplied, newApplied]));
+    }
+
     setState((prev) => ({
       ...prev,
       action_queue: prev.action_queue.filter((i) => i.id !== id),
       followup_queue: [...prev.followup_queue, moved],
+      applied_jobs: isDupApplied ? prev.applied_jobs : [...prev.applied_jobs, newApplied],
     }));
-    notify("Moved to Follow-Ups (+3 days)");
+    notify("Moved to Applied & Follow-Ups (+3 days)");
   };
 
   const closeFollowUp = async (id: string) => {

@@ -117,19 +117,20 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                     item["follow_up_due"] = due
                     if not is_duplicate(item, followups):
                         followups.append(item)
-                    if item.get("type") == "apply":
-                        applied = read_json("applied_jobs.json", [])
-                        if not is_duplicate(item, applied):
-                            applied.append({
-                                "portal": item.get("portal"),
-                                "title": item.get("title"),
-                                "company": item.get("company"),
-                                "location": item.get("location", ""),
-                                "url": canonical_url(item.get("url", "")) or item.get("url"),
-                                "status": "Submitted (Manual)",
-                                "date": today,
-                            })
-                            write_json("applied_jobs.json", applied)
+                    applied = read_json("applied_jobs.json", [])
+                    portal_label = "Direct Outreach" if item.get("type") == "outreach" else item.get("portal")
+                    new_applied = {
+                        "portal": portal_label,
+                        "title": item.get("title"),
+                        "company": item.get("company"),
+                        "location": item.get("location", ""),
+                        "url": canonical_url(item.get("url", "")) or item.get("url"),
+                        "status": "Outreach Sent" if item.get("type") == "outreach" else "Submitted",
+                        "date": today,
+                    }
+                    if not is_duplicate(new_applied, applied):
+                        applied.append(new_applied)
+                        write_json("applied_jobs.json", applied)
                 else:
                     remaining.append(item)
 
