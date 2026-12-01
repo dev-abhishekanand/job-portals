@@ -1,65 +1,5 @@
 [
   {
-    "id": "outreach-1",
-    "type": "outreach",
-    "portal": "LinkedIn Post",
-    "title": "Frontend Engineer (React)",
-    "company": "Surfin Creatives — DIVYA GOWDA",
-    "location": "Bengaluru (WFO • Immediate joiner preferred)",
-    "email": "divya@surfincreatives.in",
-    "url": "https://www.linkedin.com/in/divya-gowda8/",
-    "pitch": "Hi Divya, saw your Frontend Engineer post. I have 3.5+ yrs in React, Next.js & TypeScript (10K+ MAU apps) and 0-day notice. Would love to connect and share my resume!",
-    "done": false
-  },
-  {
-    "id": "outreach-2",
-    "type": "outreach",
-    "portal": "LinkedIn Post",
-    "title": "React.js Developer",
-    "company": "Intelliatech — Shivani Sendhav",
-    "location": "Pune/Mumbai (Primarily Remote • Immediate Joiners)",
-    "email": "shivani.sendhav@intelliatech.in",
-    "url": "https://www.linkedin.com/in/shivani-sendhav-1b0a32336/",
-    "pitch": "Hi Shivani, saw Intelliatech is hiring a React.js Developer. I have 3.5+ yrs in React, Next.js, TypeScript & WebSockets with 0-day notice. Would love to connect!",
-    "done": false
-  },
-  {
-    "id": "outreach-3",
-    "type": "outreach",
-    "portal": "LinkedIn Post",
-    "title": "React.js Developer",
-    "company": "Intelliatech — Shireen Khan",
-    "location": "Pune/Mumbai (Primarily Remote • Immediate Joiners)",
-    "email": "jobs@intelliatech.in",
-    "url": "https://www.linkedin.com/in/shireen-khan-bb018599/",
-    "pitch": "Hi Shireen, reaching out for the React.js Developer role at Intelliatech. 3.5+ yrs in React, Next.js & TypeScript, immediate joiner (0-day notice). Happy to share my CV!",
-    "done": false
-  },
-  {
-    "id": "outreach-4",
-    "type": "outreach",
-    "portal": "LinkedIn Post",
-    "title": "Frontend Engineer (React)",
-    "company": "Hirenza Group — Yasmeen Begum",
-    "location": "Bengaluru (WFO • Immediate Joiners)",
-    "email": null,
-    "url": "https://www.linkedin.com/in/yasmeen-begum-2454b3390/",
-    "pitch": "Hi Yasmeen, saw your Frontend Engineer post in Bengaluru. I have 3.5+ yrs in React.js, Next.js & TypeScript and 0-day notice. Would love to connect and share my resume!",
-    "done": false
-  },
-  {
-    "id": "outreach-5",
-    "type": "outreach",
-    "portal": "LinkedIn Post",
-    "title": "UI Developer (React JS)",
-    "company": "Retailsols — Shesha Ram Magi",
-    "location": "Hyderabad (OnSite)",
-    "email": null,
-    "url": "https://www.linkedin.com/in/shesha-magi/",
-    "pitch": "Hi Shesha, saw your Hiring Alert for UI Developer (React JS) at Retailsols. 3.5+ yrs in React, Next.js & TypeScript with 0-day notice. Would love to connect!",
-    "done": false
-  },
-  {
     "id": "wf-1",
     "type": "apply",
     "portal": "Wellfound.com",
@@ -258,66 +198,6 @@
     "done": false
   },
   {
-    "id": "outreach-6",
-    "type": "outreach",
-    "portal": "LinkedIn Post (Draft Ready)",
-    "title": "React JS Developer",
-    "company": "NUIN Technology — Sheeba M",
-    "location": "Bangalore • Up to 8 LPA • Immediate/15d",
-    "email": "sheeba.m@nuintech.com",
-    "url": "https://www.linkedin.com/in/sheeba-m-205958395/",
-    "pitch": "Hi Sheeba, saw your React JS Developer post for NUIN Tech. 3.5+ yrs in React, Redux & REST APIs with 0-day notice. Sent my resume—would love to connect!",
-    "done": false
-  },
-  {
-    "id": "outreach-7",
-    "type": "outreach",
-    "portal": "LinkedIn Post (Draft Ready)",
-    "title": "React.js Developer",
-    "company": "Deevio Consulting — Amalraj Sagar",
-    "location": "Bangalore • Immediate/15d",
-    "email": "amalraj.sagar@deevioconsulting.com",
-    "url": "https://www.linkedin.com/in/amalraj-sagar-2469b2280/",
-    "pitch": "Hi Amalraj, saw your React.js Developer post. 3.5+ yrs in React, Hooks, Redux, TypeScript & Next.js with 0-day notice. Would love to connect!",
-    "done": false
-  },
-  {
-    "id": "outreach-8",
-    "type": "outreach",
-    "portal": "LinkedIn Post (Draft Ready)",
-    "title": "Frontend Developer",
-    "company": "Taglynk — Celciya Robert",
-    "location": "Bangalore • 1.5–3 yrs",
-    "email": "celciya@taglynk.com",
-    "url": "https://www.linkedin.com/in/celciya-robert/",
-    "pitch": "Hi Celciya, saw your Frontend Developer post at Taglynk. 3.5+ yrs in React.js & TypeScript with 0-day notice. Would love to connect and share my CV!",
-    "done": false
-  },
-  {
-    "id": "outreach-9",
-    "type": "outreach",
-    "portal": "LinkedIn Post (Draft Ready)",
-    "title": "Frontend Engineer (React / Next.js)",
-    "company": "MetaDesign Solutions — Himani Bhakt",
-    "location": "India • React.js, Next.js, TS",
-    "email": "himani@metadesignsolutions.com",
-    "url": "https://www.linkedin.com/in/himanibhakt200024/",
-    "pitch": "Hi Himani, saw your Frontend Engineer post at MetaDesign. 3.5+ yrs in React, Next.js, TypeScript & Jest with 0-day notice. Would love to connect!",
-    "done": false
-  },
-  {
-    "id": "outreach-10",
-    "type": "outreach",
-    "portal": "LinkedIn Post (Draft Ready)",
-    "title": "Frontend / Full-Stack Developer",
-    "company": "AstroKapoor — Rishabh Garg",
-    "location": "Sector 132 Noida • Immediate/15d",
-    "email": "career.astrokapoor@gmail.com",
-    "url": "https://www.linkedin.com/in/rishabhgarg1000/",
-    "pitch": "Hi Rishabh, saw your Noida Frontend/Full-Stack post. Based in Noida with 3.5+ yrs in React, Next.js & Node.js and 0-day notice. Let's connect!",
-    "done": false
-  },
-  {
     "id": "outreach-11",
     "type": "outreach",
     "portal": "LinkedIn Post (Draft Ready)",
@@ -325,7 +205,7 @@
     "company": "Eximietas Software — Bhavya BS",
     "location": "Chennai • React.js, Redux, Jest",
     "email": "bhavya.bs@eximietassoftware.com",
-    "url": "https://www.linkedin.com/in/bhavya-bs-710216281/",
+    "url": "https://www.linkedin.com/in/bhavya-bs-710216281",
     "pitch": "Hi Bhavya, saw your Front-End Engineer post at Eximietas. 3.5+ yrs in React.js, Redux, Webpack & Jest with 0-day notice. Would love to connect!",
     "done": false
   },
@@ -337,7 +217,7 @@
     "company": "Senwell Systems — Vaishnavi Datir",
     "location": "1–3 yrs • Immediate Joiner",
     "email": "techrecruiter@senwellsys.com",
-    "url": "https://www.linkedin.com/in/vaishnavi-datir-76270b306/",
+    "url": "https://www.linkedin.com/in/vaishnavi-datir-76270b306",
     "pitch": "Hi Vaishnavi, saw your MERN Stack Developer post. 3.5+ yrs in React, Node.js, Express & MongoDB with 0-day notice. Would love to connect!",
     "done": false
   },
@@ -349,7 +229,7 @@
     "company": "VORABION",
     "location": "100% Remote • Full-time",
     "email": "careers@vorabion.com",
-    "url": "https://www.linkedin.com/company/vorabion/",
+    "url": "https://www.linkedin.com/company/vorabion",
     "pitch": "Hi VORABION team, saw your Remote React Developer post. 3.5+ yrs building React dashboards & Figma-to-code UIs with 0-day notice. Sent my CV!",
     "done": false
   },
@@ -361,7 +241,7 @@
     "company": "GloTechify LLP — Swati Mittal",
     "location": "Remote • React, TS, Next.js",
     "email": "glotechify8@gmail.com",
-    "url": "https://www.linkedin.com/in/swati-mittal08/",
+    "url": "https://www.linkedin.com/in/swati-mittal08",
     "pitch": "Hi Swati, saw your Remote React.js Developer post. 3.5+ yrs in React, Hooks, Redux, TypeScript & Next.js with 0-day notice. Would love to connect!",
     "done": false
   },
@@ -373,7 +253,7 @@
     "company": "Panthoris AI — Mehreen Zahoor",
     "location": "Remote • React, Next.js, Playwright",
     "email": "mehreen@panthoris.com",
-    "url": "https://www.linkedin.com/in/mehreen-zahoor/",
+    "url": "https://www.linkedin.com/in/mehreen-zahoor",
     "pitch": "Hi Mehreen, saw your Frontend Developer post at Panthoris AI. 3.5+ yrs in React, Next.js, TypeScript, Jest & Playwright with 0-day notice. Let's connect!",
     "done": false
   }

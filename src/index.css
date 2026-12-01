@@ -214,3 +214,11 @@ a { color: var(--accent); }
   padding: 3px 7px;
   font-size: 0.8rem;
 }
+.badge-due {
+  background: #f59e0b33;
+  color: var(--amber);
+}
+.badge-wait {
+  background: #22c55e22;
+  color: var(--green);
+}

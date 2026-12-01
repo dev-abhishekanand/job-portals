@@ -1,21 +1,54 @@
 import http.server
 import json
 import os
+import re
 import subprocess
 import urllib.parse
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timedelta
 
 PORT = 3847
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DIST_DIR = os.path.join(BASE_DIR, "dist")
 
 ALLOWED_COMMANDS = {
-    "git_sync": 'git add -A && git commit -m "Update daily job tracker & action queue" && git push',
-    "gmail_sync": 'python sync_gmail_alerts.py',
+    "git_sync": 'git add -A && git commit -m "Update daily job tracker, follow-ups & action queue" && git push',
+    "gmail_sync": "python sync_gmail_alerts.py",
     "open_naukri": 'start "" "https://www.naukri.com/mnjuser/profile"',
     "open_linkedin_posts": 'start "" "https://www.linkedin.com/search/results/content/?keywords=React%20%22Immediate%20Joiner%22&datePosted=%22past-week%22"',
     "open_linkedin_settings": 'start "" "https://www.linkedin.com/jobs/application-settings/"',
 }
+
+
+def canonical_url(url: str) -> str:
+    if not url:
+        return ""
+    u = url.strip()
+    li = re.search(r"linkedin\.com/(?:comm/)?jobs/view/(\d+)", u)
+    if li:
+        return f"https://www.linkedin.com/jobs/view/{li.group(1)}/"
+    ind = re.search(r"indeed\.com/.*[?&]jk=([a-zA-Z0-9]+)", u)
+    if ind:
+        return f"https://in.indeed.com/viewjob?jk={ind.group(1)}"
+    parsed = urllib.parse.urlparse(u)
+    return f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
+
+
+def job_dedupe_key(item: dict) -> tuple[str, str]:
+    c_url = canonical_url(item.get("url", ""))
+    ct = f"{item.get('company', '').strip().lower()}::{item.get('title', '').strip().lower()}"
+    return (c_url, ct)
+
+
+def is_duplicate(item: dict, existing: list) -> bool:
+    c_url, ct = job_dedupe_key(item)
+    for ex in existing:
+        ex_url, ex_ct = job_dedupe_key(ex)
+        if ct and ct == ex_ct:
+            return True
+        if c_url and c_url == ex_url and "instahyre.com/candidate/opportunities" not in c_url:
+            return True
+    return False
 
 
 def read_json(filename, default):
@@ -30,9 +63,6 @@ def write_json(filename, data):
     path = os.path.join(BASE_DIR, filename)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-
-
-DIST_DIR = os.path.join(BASE_DIR, "dist")
 
 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
@@ -51,15 +81,13 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/":
-            if os.path.exists(os.path.join(DIST_DIR, "index.html")):
-                self.path = "/index.html"
-            else:
-                self.path = "/daily_dashboard.html"
+            self.path = "/index.html" if os.path.exists(os.path.join(DIST_DIR, "index.html")) else "/daily_dashboard.html"
             return super().do_GET()
         if parsed.path == "/api/state":
             state = {
                 "applied_jobs": read_json("applied_jobs.json", []),
                 "action_queue": read_json("action_queue.json", []),
+                "followup_queue": read_json("followup_queue.json", []),
                 "posts_queue": read_json("posts_queue.json", []),
                 "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             }
@@ -75,23 +103,42 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/queue/toggle":
             item_id = data.get("id")
             queue = read_json("action_queue.json", [])
+            followups = read_json("followup_queue.json", [])
+            remaining = []
+            today = datetime.now().strftime("%Y-%m-%d")
+            due = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d")
+
             for item in queue:
                 if item.get("id") == item_id:
-                    item["done"] = not item.get("done", False)
-                    if item["done"] and item.get("type") == "apply":
+                    item["done"] = True
+                    item["completed_at"] = today
+                    item["follow_up_due"] = due
+                    if not is_duplicate(item, followups):
+                        followups.append(item)
+                    if item.get("type") == "apply":
                         applied = read_json("applied_jobs.json", [])
-                        if not any(j.get("url") == item.get("url") for j in applied):
+                        if not is_duplicate(item, applied):
                             applied.append({
                                 "portal": item.get("portal"),
                                 "title": item.get("title"),
                                 "company": item.get("company"),
                                 "location": item.get("location", ""),
-                                "url": item.get("url"),
+                                "url": canonical_url(item.get("url", "")) or item.get("url"),
                                 "status": "Submitted (Manual)",
-                                "date": datetime.now().strftime("%Y-%m-%d"),
+                                "date": today,
                             })
                             write_json("applied_jobs.json", applied)
-            write_json("action_queue.json", queue)
+                else:
+                    remaining.append(item)
+
+            write_json("action_queue.json", remaining)
+            write_json("followup_queue.json", followups)
+            return self._send_json(200, {"ok": True})
+
+        if parsed.path == "/api/followup/close":
+            item_id = data.get("id")
+            followups = [f for f in read_json("followup_queue.json", []) if f.get("id") != item_id]
+            write_json("followup_queue.json", followups)
             return self._send_json(200, {"ok": True})
 
         if parsed.path == "/api/jobs/status":
@@ -110,10 +157,9 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             if cmd_key not in ALLOWED_COMMANDS:
                 return self._send_json(400, {"ok": False, "error": "Unknown command"})
             cmd_str = ALLOWED_COMMANDS[cmd_key]
-            # Launch in a visible Command Prompt window when running shell tasks
             if cmd_key in ("git_sync", "gmail_sync"):
                 subprocess.Popen(
-                    ["cmd", "/c", "start", "cmd", "/k", f"cd /d \"{BASE_DIR}\" && {cmd_str}"],
+                    ["cmd", "/c", "start", "cmd", "/k", f'cd /d "{BASE_DIR}" && {cmd_str}'],
                     shell=False,
                 )
             else:

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
+  Archive,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   GitBranch,
@@ -23,6 +25,8 @@ interface ActionItem {
   url: string;
   pitch?: string;
   done?: boolean;
+  completed_at?: string;
+  follow_up_due?: string;
 }
 
 interface PostItem {
@@ -46,6 +50,7 @@ interface AppliedJob {
 interface DashboardState {
   applied_jobs: AppliedJob[];
   action_queue: ActionItem[];
+  followup_queue: ActionItem[];
   posts_queue: PostItem[];
   updated_at: string;
 }
@@ -106,17 +111,32 @@ const FALLBACK_URLS: Record<string, string> = {
   open_linkedin_settings: "https://www.linkedin.com/jobs/application-settings/",
 };
 
-const STORAGE_KEY_DONE = "job_dashboard_done_ids_v1";
+const STORAGE_KEY_FOLLOWUPS = "job_dashboard_followups_v1";
+const STORAGE_KEY_CLOSED = "job_dashboard_closed_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
 const STORAGE_KEY_STATUS = "job_dashboard_job_status_v1";
 
 const isGmailItem = (item: ActionItem) =>
   item.portal.toLowerCase().includes("gmail") || item.id.startsWith("gmail-");
 
+const addDays = (dateStr: string, days: number) => {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+const buildFollowUpPitch = (item: ActionItem) => {
+  const firstName = item.company.includes("—")
+    ? item.company.split("—")[1].trim().split(" ")[0]
+    : "there";
+  return `Hi ${firstName}, following up on my application for ${item.title}. I have 3.5+ yrs in React/Next.js/TypeScript and 0-day notice. Happy to share my resume again!`;
+};
+
 export default function App() {
   const [state, setState] = useState<DashboardState>({
     applied_jobs: [],
     action_queue: [],
+    followup_queue: [],
     posts_queue: [],
     updated_at: "Loading...",
   });
@@ -146,24 +166,37 @@ export default function App() {
     } catch {
       setIsLocalBackend(false);
       try {
-        const [appliedRes, queueRes, postsRes] = await Promise.all([
+        const [appliedRes, queueRes, followRes, postsRes] = await Promise.all([
           fetch("./data/applied_jobs.json"),
           fetch("./data/action_queue.json"),
+          fetch("./data/followup_queue.json"),
           fetch("./data/posts_queue.json"),
         ]);
         const rawApplied: AppliedJob[] = await appliedRes.json();
         const rawQueue: ActionItem[] = await queueRes.json();
+        const rawFollowups: ActionItem[] = followRes.ok ? await followRes.json() : [];
         const posts_queue: PostItem[] = await postsRes.json();
 
-        const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
+        const localFollowups: ActionItem[] = JSON.parse(
+          localStorage.getItem(STORAGE_KEY_FOLLOWUPS) || "[]"
+        );
+        const closedIds: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_CLOSED) || "[]");
         const savedStatuses: Record<string, string> = JSON.parse(
           localStorage.getItem(STORAGE_KEY_STATUS) || "{}"
         );
 
-        const action_queue = rawQueue.map((item) => ({
-          ...item,
-          done: item.done || savedDone.includes(item.id),
-        }));
+        const movedIds = new Set([
+          ...rawFollowups.map((f) => f.id),
+          ...localFollowups.map((f) => f.id),
+          ...closedIds,
+        ]);
+
+        const action_queue = rawQueue.filter((item) => !item.done && !movedIds.has(item.id));
+        const mergedFollowups = [...rawFollowups];
+        for (const lf of localFollowups) {
+          if (!mergedFollowups.some((f) => f.id === lf.id)) mergedFollowups.push(lf);
+        }
+        const followup_queue = mergedFollowups.filter((f) => !closedIds.includes(f.id));
         const applied_jobs = rawApplied.map((job) => ({
           ...job,
           status: savedStatuses[`${job.url}::${job.title}`] || job.status,
@@ -172,6 +205,7 @@ export default function App() {
         setState({
           applied_jobs,
           action_queue,
+          followup_queue,
           posts_queue,
           updated_at: "GitHub Pages (Static + LocalStorage)",
         });
@@ -226,28 +260,65 @@ export default function App() {
     notify("Run start_dashboard.bat (or run_gmail_sync.bat) locally for CMD commands.");
   };
 
-  const toggleItem = async (id: string) => {
+  const handleHiringPostsClick = () => {
+    setQueueFilter("outreach");
+    document.getElementById("outreach-section")?.scrollIntoView({ behavior: "smooth" });
+    runCmd("open_linkedin_posts");
+  };
+
+  const markItemDone = async (id: string) => {
     if (isLocalBackend) {
       await fetch("/api/queue/toggle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      notify("Moved to Follow-Up Section (+3 days)");
       loadState();
       return;
     }
 
-    const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
-    const nextDone = savedDone.includes(id)
-      ? savedDone.filter((x) => x !== id)
-      : [...savedDone, id];
-    localStorage.setItem(STORAGE_KEY_DONE, JSON.stringify(nextDone));
+    const item = state.action_queue.find((i) => i.id === id);
+    if (!item) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const moved: ActionItem = {
+      ...item,
+      done: true,
+      completed_at: today,
+      follow_up_due: addDays(today, 3),
+    };
+    const localFollowups: ActionItem[] = JSON.parse(
+      localStorage.getItem(STORAGE_KEY_FOLLOWUPS) || "[]"
+    );
+    localStorage.setItem(STORAGE_KEY_FOLLOWUPS, JSON.stringify([...localFollowups, moved]));
+
     setState((prev) => ({
       ...prev,
-      action_queue: prev.action_queue.map((item) =>
-        item.id === id ? { ...item, done: !item.done } : item
-      ),
+      action_queue: prev.action_queue.filter((i) => i.id !== id),
+      followup_queue: [...prev.followup_queue, moved],
     }));
+    notify("Moved to Follow-Up Section (+3 days)");
+  };
+
+  const closeFollowUp = async (id: string) => {
+    if (isLocalBackend) {
+      await fetch("/api/followup/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      notify("Follow-up archived!");
+      loadState();
+      return;
+    }
+
+    const closedIds: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_CLOSED) || "[]");
+    localStorage.setItem(STORAGE_KEY_CLOSED, JSON.stringify([...closedIds, id]));
+    setState((prev) => ({
+      ...prev,
+      followup_queue: prev.followup_queue.filter((f) => f.id !== id),
+    }));
+    notify("Follow-up archived!");
   };
 
   const updateJobStatus = async (job: AppliedJob, status: string) => {
@@ -276,9 +347,9 @@ export default function App() {
     notify(`Updated status → ${status}`);
   };
 
+  const todayStr = new Date().toISOString().slice(0, 10);
   const gmailItems = state.action_queue.filter(isGmailItem);
   const nonGmailItems = state.action_queue.filter((i) => !isGmailItem(i));
-  const pendingCount = state.action_queue.filter((i) => !i.done).length;
   const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
 
   const filteredQueue = state.action_queue.filter((item) => {
@@ -304,7 +375,7 @@ export default function App() {
     const pitchLen = item.pitch?.length || 0;
     const isOverLimit = item.type === "outreach" && pitchLen > 200;
     return (
-      <div key={item.id} className={`card ${item.done ? "done" : ""}`}>
+      <div key={item.id} className="card">
         <div>
           <span className="badge">
             {item.portal} &bull; {item.type.toUpperCase()}
@@ -347,8 +418,8 @@ export default function App() {
               <Mail size={13} /> Email
             </a>
           )}
-          <button className="btn-green" onClick={() => toggleItem(item.id)}>
-            <CheckCircle2 size={13} /> {item.done ? "Undo" : "Mark Done"}
+          <button className="btn-green" onClick={() => markItemDone(item.id)}>
+            <CheckCircle2 size={13} /> Mark Done
           </button>
         </div>
       </div>
@@ -375,12 +446,16 @@ export default function App() {
           <div className="stat-lbl">Jobs Applied</div>
         </div>
         <div className="stat">
-          <div className="stat-val">{gmailItems.filter((i) => !i.done).length}</div>
+          <div className="stat-val">{gmailItems.length}</div>
           <div className="stat-lbl">Gmail Job Section Pending</div>
         </div>
         <div className="stat">
-          <div className="stat-val">{pendingCount}</div>
+          <div className="stat-val">{state.action_queue.length}</div>
           <div className="stat-lbl">Total Pending Actions</div>
+        </div>
+        <div className="stat">
+          <div className="stat-val">{state.followup_queue.length}</div>
+          <div className="stat-lbl">Follow-Ups Tracked</div>
         </div>
         <div className="stat">
           <div className="stat-val">
@@ -400,7 +475,7 @@ export default function App() {
         <button className="btn-primary" onClick={() => runCmd("open_naukri")}>
           <RefreshCw size={14} /> 1-Click Naukri Bump
         </button>
-        <button className="btn-primary" onClick={() => runCmd("open_linkedin_posts")}>
+        <button className="btn-primary" onClick={handleHiringPostsClick}>
           <Search size={14} /> LinkedIn Hiring Posts
         </button>
         <button className="btn-amber" onClick={() => runCmd("gmail_sync")}>
@@ -444,19 +519,75 @@ export default function App() {
 
       <section>
         <div className="section-head">
+          <h2>Follow-Up Section ({state.followup_queue.length})</h2>
+          <div className="sub">Items marked Done move here automatically • Follow up after 3 days if no reply</div>
+        </div>
+        <div className="grid">
+          {state.followup_queue.length === 0 ? (
+            <div className="sub">No follow-ups queued yet—click Mark Done on any item to track it here.</div>
+          ) : (
+            state.followup_queue.map((item) => {
+              const isDue = item.follow_up_due ? item.follow_up_due <= todayStr : false;
+              const followPitch = buildFollowUpPitch(item);
+              return (
+                <div key={item.id} className="card">
+                  <div>
+                    <span className={`badge ${isDue ? "badge-due" : "badge-wait"}`}>
+                      <Clock size={11} style={{ marginRight: 4, verticalAlign: "middle" }} />
+                      {isDue ? "DUE FOR FOLLOW-UP" : `Follow-up: ${item.follow_up_due || "in 3 days"}`}
+                    </span>
+                    <div className="card-title">{item.title}</div>
+                    <div className="card-meta">
+                      {item.company} &bull; Sent: {item.completed_at || todayStr}
+                    </div>
+                    <a className="card-link" href={item.url} target="_blank" rel="noreferrer">
+                      {item.url}
+                    </a>
+                  </div>
+                  <div className="pitch-box">{followPitch}</div>
+                  <div className="actions">
+                    <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
+                      <ExternalLink size={13} /> Open Profile / Job
+                    </a>
+                    <button className="btn-ghost" onClick={() => copyText(followPitch)}>
+                      <Copy size={13} /> Copy Follow-Up
+                    </button>
+                    {item.email && (
+                      <a
+                        className="btn btn-amber"
+                        href={`mailto:${item.email}?subject=${encodeURIComponent(
+                          `Following up: ${item.title} | Abhishek Anand`
+                        )}&body=${encodeURIComponent(followPitch)}`}
+                      >
+                        <Mail size={13} /> Follow-Up Email
+                      </a>
+                    )}
+                    <button className="btn-green" onClick={() => closeFollowUp(item.id)}>
+                      <Archive size={13} /> Replied / Archive
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head">
           <h2>Gmail Job Section ({gmailItems.length})</h2>
           <div className="sub">Auto-synced at 8:00 AM, 2:00 PM &amp; 8:00 PM from LinkedIn, Naukri &amp; Indeed alerts</div>
         </div>
         <div className="grid">
           {gmailItems.length === 0 ? (
-            <div className="sub">No Gmail job alerts queued yet.</div>
+            <div className="sub">No Gmail job alerts pending.</div>
           ) : (
             gmailItems.map(renderCard)
           )}
         </div>
       </section>
 
-      <section>
+      <section id="outreach-section">
         <div className="section-head">
           <h2>Manual Outreach &amp; Portal Queue ({nonGmailItems.length})</h2>
           <div className="filters">
@@ -479,7 +610,7 @@ export default function App() {
         </div>
         <div className="grid">
           {filteredQueue.length === 0 ? (
-            <div className="sub">No items in this view.</div>
+            <div className="sub">No pending items in this view.</div>
           ) : (
             filteredQueue.map(renderCard)
           )}
