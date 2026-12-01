@@ -299,6 +299,12 @@ LinkedIn: <a href="https://www.linkedin.com/in/abhishekreactdeveloper/">https://
   return { subject, plain, html };
 };
 
+const buildInterestAnswer = (item: ActionItem) =>
+  `I'm excited about ${item.company}'s product-focused engineering culture and the opportunity to take high ownership on ${item.title}. I enjoy working in fast-paced teams where clean frontend architecture and great UX directly impact users, and I'm available to join immediately (0 days notice).`;
+
+const buildGoodFitAnswer = (item: ActionItem) =>
+  `I bring 3.5+ years of production experience building scalable SaaS and enterprise web apps with React.js, Next.js, TypeScript, Redux Toolkit, and TanStack Query. I've shipped apps for 10,000+ MAUs at 99.9% uptime, cut redundant API calls by 60%, improved Core Web Vitals from Poor to Good, and built real-time WebSocket dashboards—and I can join immediately (0 days notice).`;
+
 const SKILL_LIST = [
   "React",
   "Next.js",
@@ -794,6 +800,11 @@ export default function App() {
   const renderCard = (item: ActionItem) => {
     const pitchLen = item.pitch?.length || 0;
     const isOverLimit = item.type === "outreach" && pitchLen > 200;
+    const isStartupPortal =
+      item.portal.toLowerCase().includes("wellfound") ||
+      item.portal.toLowerCase().includes("cutshort");
+    const interestAnswer = isStartupPortal ? buildInterestAnswer(item) : "";
+    const goodFitAnswer = isStartupPortal ? buildGoodFitAnswer(item) : "";
     return (
       <div key={item.id} className="card">
         <div>
@@ -809,24 +820,52 @@ export default function App() {
             {item.url}
           </a>
         </div>
-        {item.pitch && (
-          <div>
-            <div className="pitch-box">{item.pitch}</div>
-            {item.type === "outreach" && (
-              <div className={`char-count ${isOverLimit ? "over" : ""}`}>
-                {pitchLen} / 200 chars (LinkedIn note limit)
+        {isStartupPortal ? (
+          <>
+            <div>
+              <div className="char-count" style={{ marginBottom: 3 }}>
+                What interests you about {item.company}?
               </div>
-            )}
-          </div>
+              <div className="pitch-box">{interestAnswer}</div>
+            </div>
+            <div>
+              <div className="char-count" style={{ marginBottom: 3 }}>
+                Why I&apos;m a good fit for {item.title}:
+              </div>
+              <div className="pitch-box">{goodFitAnswer}</div>
+            </div>
+          </>
+        ) : (
+          item.pitch && (
+            <div>
+              <div className="pitch-box">{item.pitch}</div>
+              {item.type === "outreach" && (
+                <div className={`char-count ${isOverLimit ? "over" : ""}`}>
+                  {pitchLen} / 200 chars (LinkedIn note limit)
+                </div>
+              )}
+            </div>
+          )
         )}
         <div className="actions">
           <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
             <ExternalLink size={13} /> Open &amp; {item.type === "outreach" ? "DM" : "Apply"}
           </a>
-          {item.pitch && (
-            <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
-              <Copy size={13} /> Copy
-            </button>
+          {isStartupPortal ? (
+            <>
+              <button className="btn-ghost" onClick={() => copyText(interestAnswer)}>
+                <Copy size={13} /> Copy Interest
+              </button>
+              <button className="btn-ghost" onClick={() => copyText(goodFitAnswer)}>
+                <Copy size={13} /> Copy Good Fit
+              </button>
+            </>
+          ) : (
+            item.pitch && (
+              <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
+                <Copy size={13} /> Copy
+              </button>
+            )
           )}
           {item.email && (
             <button
