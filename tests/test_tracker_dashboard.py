@@ -149,7 +149,7 @@ def test_dashboard_paginates_jobs_and_preserves_filters(tmp_path):
     assert "Page 1 of 2" in first_page
     assert "Showing 51–51 of 51 jobs" in second_page
     assert "Page 2 of 2" in second_page
-    assert "q=React&status=all&match=strong&page=2" in first_page
+    assert "q=React&status=not_applied&match=strong&page=2" in first_page
     assert "React Developer" in second_page
 
 
@@ -227,8 +227,8 @@ def test_dashboard_can_explicitly_show_all_application_statuses(tmp_path):
 
     page = render_page(tracker, "token", status="all")
 
-    table_start = page.index('<div class="table-wrap">')
-    table_end = page.index("</div>", table_start)
+    table_start = page.index("<table>")
+    table_end = page.index("</table>", table_start) + len("</table>")
     active_jobs_table = page[table_start:table_end]
     assert "Applied React Role" in active_jobs_table
     assert "Open React Role" in active_jobs_table
