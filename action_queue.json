@@ -168,5 +168,93 @@
     "url": "https://cutshort.io/job/Founding-Full-Stack-Engineer-ProofofSkill-MhZYPd8e",
     "pitch": "3.5+ yrs in React.js, Next.js, TypeScript, and zero-to-one SaaS architecture. Immediate joiner (0 days notice).",
     "done": false
+  },
+  {
+    "id": "gmail-li-1",
+    "type": "apply",
+    "portal": "Gmail • LinkedIn Alert",
+    "title": "Front End UI Engineer",
+    "company": "Ascendion",
+    "location": "Pune Division",
+    "url": "https://www.linkedin.com/jobs/view/4495932313/",
+    "pitch": "3.5+ yrs in React.js, Next.js, TypeScript & UI architecture. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "gmail-li-2",
+    "type": "apply",
+    "portal": "Gmail • LinkedIn Alert",
+    "title": "Senior Frontend Software Engineer",
+    "company": "Jobgether",
+    "location": "India",
+    "url": "https://www.linkedin.com/jobs/view/4495925437/",
+    "pitch": "3.5+ yrs building production React.js/Next.js SaaS apps (10K+ MAUs, 99.9% uptime). Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "gmail-li-3",
+    "type": "apply",
+    "portal": "Gmail • LinkedIn Alert",
+    "title": "Full Stack Developer (Node.js / Next.js)",
+    "company": "TruEdge Technology",
+    "location": "Delhi",
+    "url": "https://www.linkedin.com/jobs/view/4495680725/",
+    "pitch": "3.5+ yrs in Next.js, React.js, TypeScript & Node.js/GraphQL. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "gmail-li-4",
+    "type": "apply",
+    "portal": "Gmail • LinkedIn Alert",
+    "title": "Full Stack Developer (React, TypeScript, Node.js / FastAPI)",
+    "company": "Zorba AI",
+    "location": "India",
+    "url": "https://www.linkedin.com/jobs/view/4495930771/",
+    "pitch": "3.5+ yrs in React.js, TypeScript, Node.js & Python/LLM automation workflows. Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "gmail-li-5",
+    "type": "apply",
+    "portal": "Gmail • LinkedIn Alert",
+    "title": "Software Engineer III",
+    "company": "Aspire",
+    "location": "Gurgaon",
+    "url": "https://www.linkedin.com/jobs/view/4494548266/",
+    "pitch": "3.5+ yrs in React.js, Next.js, TypeScript & scalable SaaS frontend architecture. Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "gmail-ind-1",
+    "type": "apply",
+    "portal": "Gmail • Indeed Alert",
+    "title": "Front-End Developer (ReactJS)",
+    "company": "Thinkproject Holding GmbH",
+    "location": "Pune, Maharashtra",
+    "url": "https://in.indeed.com/viewjob?jk=40fc17a6f93e8d07",
+    "pitch": "3.5+ yrs in React.js, TypeScript & AEC/SaaS platforms (built CoolAnt & AEC workflows). Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "gmail-ind-2",
+    "type": "apply",
+    "portal": "Gmail • Indeed Alert",
+    "title": "React.js Developer – Banking Domain (4-5yrs)",
+    "company": "Virtualyyst",
+    "location": "Pune, Maharashtra • ₹5.3L–₹10L",
+    "url": "https://in.indeed.com/viewjob?jk=e0b1860a0d0320a6",
+    "pitch": "3.5+ yrs in React.js, TypeScript, Redux Toolkit & TanStack Query. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "gmail-ind-3",
+    "type": "apply",
+    "portal": "Gmail • Indeed Alert",
+    "title": "Fullstack Engineer",
+    "company": "Sofueled",
+    "location": "Remote",
+    "url": "https://in.indeed.com/viewjob?jk=7f3f6992a7561c9e",
+    "pitch": "3.5+ yrs in React.js, Next.js, TypeScript & Node.js/databases. Immediate joiner (0 days notice).",
+    "done": false
   }
 ]
