@@ -285,6 +285,11 @@ const buildReferralUrl = (company: string) =>
 const buildReferralPitch = (job: AppliedJob) =>
   `Hi, I noticed an opening for ${job.title} at ${job.company}. I have 3.5+ yrs in React.js, Next.js & TypeScript (0-day notice). Would you be open to referring me?`;
 
+const buildGmailComposeUrl = (to: string, subject: string, body: string) =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(body)}`;
+
 const SKILL_LIST = [
   "React",
   "Next.js",
@@ -369,6 +374,7 @@ export default function App() {
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
   const [pasteText, setPasteText] = useState("");
+  const [showScheduledFollowups, setShowScheduledFollowups] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [routineDone, setRoutineDone] = useState<string[]>(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -614,8 +620,14 @@ export default function App() {
 
   const handleCreateGmailDraft = async () => {
     if (!analyzed?.primaryEmail) return;
+    const subject = `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`;
     if (!isLocalBackend) {
-      notify("Use Open Email on GitHub Pages, or run start_dashboard.bat for auto Gmail Draft with PDF.");
+      window.open(
+        buildGmailComposeUrl(analyzed.primaryEmail, subject, analyzed.plainEmail),
+        "_blank",
+        "noopener,noreferrer"
+      );
+      notify("Opened Gmail Compose! Attach Abhishek_Anand_Frontend_Resume.pdf from Downloads.");
       return;
     }
     const res = await fetch("/api/draft/create", {
@@ -623,7 +635,7 @@ export default function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         to: analyzed.primaryEmail,
-        subject: `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
+        subject,
         html_body: analyzed.htmlEmail,
       }),
     });
@@ -662,6 +674,11 @@ export default function App() {
   };
 
   const todayStr = new Date().toISOString().slice(0, 10);
+  const dueFollowups = state.followup_queue.filter(
+    (item) => !item.follow_up_due || item.follow_up_due <= todayStr
+  );
+  const scheduledFollowupsCount = state.followup_queue.length - dueFollowups.length;
+  const visibleFollowups = showScheduledFollowups ? state.followup_queue : dueFollowups;
   const gmailItems = state.action_queue.filter(isGmailItem);
   const nonGmailItems = state.action_queue.filter((i) => !isGmailItem(i));
   const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
@@ -733,11 +750,15 @@ export default function App() {
           {item.email && (
             <a
               className="btn btn-amber"
-              href={`mailto:${item.email}?subject=${encodeURIComponent(
-                `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`
-              )}&body=${encodeURIComponent(item.pitch || "")}`}
+              href={buildGmailComposeUrl(
+                item.email,
+                `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
+                item.pitch || ""
+              )}
+              target="_blank"
+              rel="noreferrer"
             >
-              <Mail size={13} /> Email
+              <Mail size={13} /> Gmail
             </a>
           )}
           <button className="btn-green" onClick={() => markItemDone(item.id)}>
@@ -868,15 +889,19 @@ export default function App() {
                 {analyzed.primaryEmail && (
                   <>
                     <button className="btn-amber" onClick={handleCreateGmailDraft}>
-                      <Mail size={13} /> Create Gmail Draft (with Resume)
+                      <Mail size={13} /> {isLocalBackend ? "Create Gmail Draft (with Resume)" : "Open Gmail Compose"}
                     </button>
                     <a
                       className="btn btn-ghost"
-                      href={`mailto:${analyzed.primaryEmail}?subject=${encodeURIComponent(
-                        `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`
-                      )}&body=${encodeURIComponent(analyzed.plainEmail)}`}
+                      href={buildGmailComposeUrl(
+                        analyzed.primaryEmail,
+                        `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
+                        analyzed.plainEmail
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      <Mail size={13} /> Open Mail App
+                      <Mail size={13} /> Gmail Web
                     </a>
                     <button className="btn-ghost" onClick={() => copyText(analyzed.plainEmail)}>
                       <Copy size={13} /> Copy Email
@@ -972,14 +997,28 @@ export default function App() {
 
       <section>
         <div className="section-head">
-          <h2>Follow-Up Section ({state.followup_queue.length})</h2>
-          <div className="sub">Items marked Done move here automatically • Follow up after 3 days if no reply</div>
+          <h2>
+            Follow-Up Section ({dueFollowups.length} due today
+            {scheduledFollowupsCount > 0 ? ` • ${scheduledFollowupsCount} scheduled` : ""})
+          </h2>
+          {scheduledFollowupsCount > 0 && (
+            <button
+              className="btn-ghost"
+              onClick={() => setShowScheduledFollowups((v) => !v)}
+            >
+              {showScheduledFollowups ? "Show Due Only" : `Show Scheduled (${scheduledFollowupsCount})`}
+            </button>
+          )}
         </div>
         <div className="grid">
-          {state.followup_queue.length === 0 ? (
-            <div className="sub">No follow-ups queued yet—click Mark Done on any item to track it here.</div>
+          {visibleFollowups.length === 0 ? (
+            <div className="sub">
+              {scheduledFollowupsCount > 0
+                ? `No follow-ups due today (${scheduledFollowupsCount} scheduled for +3 days).`
+                : "No follow-ups queued yet—click Mark Done on any item to track it here."}
+            </div>
           ) : (
-            state.followup_queue.map((item) => {
+            visibleFollowups.map((item) => {
               const isDue = item.follow_up_due ? item.follow_up_due <= todayStr : false;
               const followPitch = buildFollowUpPitch(item);
               return (
@@ -1008,11 +1047,15 @@ export default function App() {
                     {item.email && (
                       <a
                         className="btn btn-amber"
-                        href={`mailto:${item.email}?subject=${encodeURIComponent(
-                          `Following up: ${item.title} | Abhishek Anand`
-                        )}&body=${encodeURIComponent(followPitch)}`}
+                        href={buildGmailComposeUrl(
+                          item.email,
+                          `Following up: ${item.title} | Abhishek Anand`,
+                          followPitch
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
                       >
-                        <Mail size={13} /> Follow-Up Email
+                        <Mail size={13} /> Follow-Up Gmail
                       </a>
                     )}
                     <button className="btn-green" onClick={() => closeFollowUp(item.id)}>
