@@ -219,6 +219,15 @@ const STORAGE_KEY_PREP = "job_dashboard_prep_v1";
 const isGmailItem = (item: ActionItem) =>
   item.portal.toLowerCase().includes("gmail") || item.id.startsWith("gmail-");
 
+const canonicalUrl = (url: string) => {
+  if (!url) return "";
+  const li = url.match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(\d+)/);
+  if (li) return `https://www.linkedin.com/jobs/view/${li[1]}/`;
+  const ind = url.match(/indeed\.com\/.*[?&]jk=([a-zA-Z0-9]+)/);
+  if (ind) return `https://in.indeed.com/viewjob?jk=${ind[1]}`;
+  return url.split("?")[0].replace(/\/+$/, "");
+};
+
 const addDays = (dateStr: string, days: number) => {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + days);
@@ -304,8 +313,19 @@ export default function App() {
           ...localFollowups.map((f) => f.id),
           ...closedIds,
         ]);
+        const appliedUrls = new Set(
+          rawApplied.map((a) => canonicalUrl(a.url)).filter((u) => u && !u.includes("instahyre.com/candidate/opportunities"))
+        );
+        const appliedKeys = new Set(
+          rawApplied.map((a) => `${a.company.trim().toLowerCase()}::${a.title.trim().toLowerCase()}`)
+        );
 
-        const action_queue = rawQueue.filter((item) => !item.done && !movedIds.has(item.id));
+        const action_queue = rawQueue.filter((item) => {
+          if (item.done || movedIds.has(item.id)) return false;
+          if (appliedUrls.has(canonicalUrl(item.url))) return false;
+          const key = `${item.company.trim().toLowerCase()}::${item.title.trim().toLowerCase()}`;
+          return !appliedKeys.has(key);
+        });
         const mergedFollowups = [...rawFollowups];
         for (const lf of localFollowups) {
           if (!mergedFollowups.some((f) => f.id === lf.id)) mergedFollowups.push(lf);
