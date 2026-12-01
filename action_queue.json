@@ -1,0 +1,172 @@
+[
+  {
+    "id": "outreach-1",
+    "type": "outreach",
+    "portal": "LinkedIn Post",
+    "title": "Frontend Engineer (React)",
+    "company": "Surfin Creatives — DIVYA GOWDA",
+    "location": "Bengaluru (WFO • Immediate joiner preferred)",
+    "email": "divya@surfincreatives.in",
+    "url": "https://www.linkedin.com/in/divya-gowda8/",
+    "pitch": "Hi Divya, I saw your hiring post for Frontend Engineer at Surfin Creatives. I have 3.5+ years of production experience in React.js, Next.js, TypeScript, and TanStack Query, and I am an immediate joiner (0 days notice). Attaching/sharing my resume—would love to connect!",
+    "done": false
+  },
+  {
+    "id": "outreach-2",
+    "type": "outreach",
+    "portal": "LinkedIn Post",
+    "title": "React.js Developer",
+    "company": "Intelliatech — Shivani Sendhav",
+    "location": "Pune/Mumbai (Primarily Remote • Immediate Joiners)",
+    "email": "shivani.sendhav@intelliatech.in",
+    "url": "https://www.linkedin.com/in/shivani-sendhav-1b0a32336/",
+    "pitch": "Hi Shivani, I noticed Intelliatech is urgently hiring a React.js Developer. I bring 3.5+ years in React.js, Next.js, TypeScript, Redux Toolkit, and WebSockets (serving 10K+ MAUs at 99.9% uptime) and can join immediately (0 days notice). Would love to be considered!",
+    "done": false
+  },
+  {
+    "id": "outreach-3",
+    "type": "outreach",
+    "portal": "LinkedIn Post",
+    "title": "React.js Developer",
+    "company": "Intelliatech — Shireen Khan",
+    "location": "Pune/Mumbai (Primarily Remote • Immediate Joiners)",
+    "email": "jobs@intelliatech.in",
+    "url": "https://www.linkedin.com/in/shireen-khan-bb018599/",
+    "pitch": "Hi Shireen, reaching out regarding the React.js Developer opening at Intelliatech. I have 3.5+ years of experience with React.js, Next.js, TypeScript, and performance optimization, and I am available immediately (0 days notice). Happy to share my resume!",
+    "done": false
+  },
+  {
+    "id": "outreach-4",
+    "type": "outreach",
+    "portal": "LinkedIn Post",
+    "title": "Frontend Engineer (React)",
+    "company": "Hirenza Group — Yasmeen Begum",
+    "location": "Bengaluru (WFO • Immediate Joiners)",
+    "email": null,
+    "url": "https://www.linkedin.com/in/yasmeen-begum-2454b3390/",
+    "pitch": "Hi Yasmeen, I saw your post for Frontend Engineer in Bengaluru. I have 3.5+ years of experience in React.js, Next.js, and TypeScript, and I am an immediate joiner (0 days notice). Would love to share my resume for this role!",
+    "done": false
+  },
+  {
+    "id": "outreach-5",
+    "type": "outreach",
+    "portal": "LinkedIn Post",
+    "title": "UI Developer (React JS)",
+    "company": "Retailsols — Shesha Ram Magi",
+    "location": "Hyderabad (OnSite)",
+    "email": null,
+    "url": "https://www.linkedin.com/in/shesha-magi/",
+    "pitch": "Hi Shesha, saw your Hiring Alert for UI Developer (React JS) at Retailsols in Hyderabad. I have 3.5+ years of production React.js/Next.js/TypeScript experience and can join immediately (0 days notice). Sharing my resume—let's connect!",
+    "done": false
+  },
+  {
+    "id": "wf-1",
+    "type": "apply",
+    "portal": "Wellfound.com",
+    "title": "React Frontend Developer",
+    "company": "Steinn Labs",
+    "location": "Remote (India / Pune) • ₹5L–₹13L",
+    "url": "https://wellfound.com/jobs/5149747-react-frontend-developer",
+    "pitch": "3.5+ yrs building production React.js/Next.js/TypeScript SaaS apps (10K+ MAUs, 99.9% uptime). Immediate joiner (0 days notice). Portfolio: https://dev-abhishekanand.github.io/",
+    "done": false
+  },
+  {
+    "id": "wf-2",
+    "type": "apply",
+    "portal": "Wellfound.com",
+    "title": "Frontend Developer",
+    "company": "Ditto Insurance",
+    "location": "Bengaluru (In office) • Recruiter active",
+    "url": "https://wellfound.com/jobs/5145285-frontend-developer",
+    "pitch": "3.5+ yrs in React.js, Next.js, TypeScript & Core Web Vitals optimization (Poor to Good). Immediate joiner (0 days notice). Portfolio: https://dev-abhishekanand.github.io/",
+    "done": false
+  },
+  {
+    "id": "wf-3",
+    "type": "apply",
+    "portal": "Wellfound.com",
+    "title": "Frontend Developer – Marketing",
+    "company": "Marmeto",
+    "location": "Remote (Bengaluru) • ₹4L–₹5.2L",
+    "url": "https://wellfound.com/jobs/5137666-frontend-developer-marketing",
+    "pitch": "3.5+ yrs in React.js, Next.js (SSR/SSG), Tailwind CSS, and Lighthouse/CWV optimization. Available immediately.",
+    "done": false
+  },
+  {
+    "id": "wf-4",
+    "type": "apply",
+    "portal": "Wellfound.com",
+    "title": "Senior Frontend Developer (Next.js)",
+    "company": "Meelance",
+    "location": "Noida / Remote • ₹12L–₹25L",
+    "url": "https://wellfound.com/jobs/3233038-senior-frontend-developer-sde-3-mandatory-next-js-full-time-on-site",
+    "pitch": "3.5+ yrs in Next.js (App Router, SSR/SSG), React 18/19, TypeScript, and TanStack Query. Based in Noida & immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "wf-5",
+    "type": "apply",
+    "portal": "Wellfound.com",
+    "title": "Frontend Developer",
+    "company": "VILS AIT",
+    "location": "Hyderabad (In office)",
+    "url": "https://wellfound.com/jobs/4965718-frontend-developer",
+    "pitch": "3.5+ yrs in React.js, TypeScript, Redux Toolkit, and real-time WebSocket dashboards. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "cs-1",
+    "type": "apply",
+    "portal": "Cutshort.io",
+    "title": "Junior Next.js Developer",
+    "company": "Quixta",
+    "location": "Remote • ₹8L–₹11L",
+    "url": "https://cutshort.io/job/Junior-Next-js-Developer-Quixta-QFOj2H8s",
+    "pitch": "3.5+ yrs in Next.js, React.js, TypeScript, and Tailwind CSS. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "cs-2",
+    "type": "apply",
+    "portal": "Cutshort.io",
+    "title": "Front End Developer",
+    "company": "Metron Security Private Limited",
+    "location": "Pune, Bengaluru • 2-4 yrs",
+    "url": "https://cutshort.io/job/Front-End-Developer-Pune-Bengaluru-Bangalore-Metron-Security-Private-Limited-bE8AOkTG",
+    "pitch": "3.5+ yrs in React.js, TypeScript, REST/GraphQL & WebSockets. Built enterprise RBAC & real-time dashboards. Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "cs-3",
+    "type": "apply",
+    "portal": "Cutshort.io",
+    "title": "Full Stack Engineer (Javascript)",
+    "company": "Vijay Sales",
+    "location": "Pune • ₹5L–₹10L",
+    "url": "https://cutshort.io/job/Full-Stack-Engineer-Javascript-Pune-Vijay-Sales-kO1clZ0g",
+    "pitch": "3.5+ yrs in React.js, TypeScript, Node.js, and REST/GraphQL APIs. Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "cs-4",
+    "type": "apply",
+    "portal": "Cutshort.io",
+    "title": "Fullstack Engineer",
+    "company": "suntekai",
+    "location": "Remote • ₹6L–₹8L",
+    "url": "https://cutshort.io/job/Fullstack-Engineer-suntekai-rF6hj6px",
+    "pitch": "3.5+ yrs frontend-leaning fullstack (React.js, Next.js, TypeScript, Node.js). Immediate joiner.",
+    "done": false
+  },
+  {
+    "id": "cs-5",
+    "type": "apply",
+    "portal": "Cutshort.io",
+    "title": "Founding Full Stack Engineer",
+    "company": "ProofofSkill",
+    "location": "Remote • 2-5 yrs",
+    "url": "https://cutshort.io/job/Founding-Full-Stack-Engineer-ProofofSkill-MhZYPd8e",
+    "pitch": "3.5+ yrs in React.js, Next.js, TypeScript, and zero-to-one SaaS architecture. Immediate joiner (0 days notice).",
+    "done": false
+  }
+]
