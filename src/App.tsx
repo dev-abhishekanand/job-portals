@@ -25,12 +25,17 @@ import {
   LOCAL_API_BASE,
 } from "./utils/jobHelpers";
 
+// [React Concept — Code Splitting with React.lazy()]
+// Each tab is dynamically imported so Vite splits it into its own JS chunk.
+// Users only download a tab's code when they actually click that tab.
 const OverviewTab = lazy(() => import("./components/OverviewTab"));
 const QueuesTab = lazy(() => import("./components/QueuesTab"));
 const FollowUpsTab = lazy(() => import("./components/FollowUpsTab"));
 const AppliedRoiTab = lazy(() => import("./components/AppliedRoiTab"));
 const PrepContentTab = lazy(() => import("./components/PrepContentTab"));
 
+// [TypeScript Concept — Record<Keys, Type>]
+// Guarantees at compile time that every NavTab union member has a title and subtitle.
 const TAB_TITLES: Record<NavTab, { title: string; sub: string }> = {
   overview: {
     title: "Overview & Daily Execution",
@@ -54,7 +59,18 @@ const TAB_TITLES: Record<NavTab, { title: string; sub: string }> = {
   },
 };
 
+/**
+ * [React Concept — Reconciliation & Fiber Architecture in This App]
+ * 1. When state updates (e.g., `setActiveTab` or `setState`), React creates a new Virtual DOM tree
+ *    and runs its Reconciliation (diffing) algorithm in the Fiber tree:
+ *    - Same element type (`<div>` -> `<div>`): React keeps the DOM node and only updates changed attributes/props.
+ *    - Different component/type (`OverviewTab` -> `QueuesTab` on tab switch): React unmounts the old subtree
+ *      (cleaning up its local state/effects) and mounts the new subtree.
+ *    - Lists (`.map` in QueuesTab / AppliedRoiTab): Stable `key={item.id}` tells React which specific card was
+ *      removed on "Mark Done" or "Not Accepting" so React removes only that 1 DOM node instead of re-rendering all cards.
+ */
 export default function App() {
+  // [TypeScript Concept — Generic useState<T>] enforces shape of state across all updates.
   const [state, setState] = useState<DashboardState>({
     applied_jobs: [],
     action_queue: [],
@@ -68,6 +84,9 @@ export default function App() {
   const [isLocalBackend, setIsLocalBackend] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  // [React Concept — Lazy State Initializer `useState(() => ...)`]
+  // Passing a function to useState ensures `localStorage.getItem` + `JSON.parse` (synchronous I/O)
+  // runs ONLY once on initial mount, rather than on every re-render.
   const [routineDone, setRoutineDone] = useState<string[]>(() => {
     const today = new Date().toISOString().slice(0, 10);
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_ROUTINE) || "{}");
@@ -173,6 +192,9 @@ export default function App() {
     }
   };
 
+  // [React Concept — useEffect with empty dependency array `[]`]
+  // Runs once after the initial render commits to the DOM to fetch data from local server.py
+  // or fall back to static GitHub Pages JSON files.
   useEffect(() => {
     loadState();
   }, []);
@@ -367,6 +389,9 @@ export default function App() {
     notify(`Updated status → ${status}`);
   };
 
+  // [React Concept — useMemo]
+  // Memoizes the deduplication Set so it only recalculates when one of the 4 arrays changes,
+  // instead of rebuilding a Set on unrelated UI renders (like opening a toast or switching tabs).
   const existingUrls = useMemo(() => {
     const all = [
       ...state.applied_jobs.map((j) => canonicalUrl(j.url)),
@@ -430,8 +455,12 @@ export default function App() {
           </div>
         </div>
 
+        {/* [React Concept — ErrorBoundary + Suspense]
+            ErrorBoundary isolates runtime errors to the active tab;
+            Suspense shows a fallback while a lazy-loaded tab chunk downloads. */}
         <ErrorBoundary fallbackTitle="This tab encountered an error">
           <Suspense fallback={<div className="panel sub">Loading module...</div>}>
+            {/* [JS/JSX Concept — Short-circuit `&&`] renders the tab only when activeTab matches. */}
             {activeTab === "overview" && (
               <OverviewTab
                 appliedCount={state.applied_jobs.length}

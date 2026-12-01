@@ -40,6 +40,9 @@ export default function OverviewTab({
   const [pasteText, setPasteText] = useState("");
   const [autoAddPaste, setAutoAddPaste] = useState(false);
 
+  // [React Concept — useMemo]
+  // Runs regex/NLP JD analysis only when `pasteText` or `existingUrls` changes,
+  // avoiding re-running regex matching when checkboxes or unrelated props update.
   const analyzed = useMemo(
     () => analyzeHiringPost(pasteText, existingUrls),
     [pasteText, existingUrls]
@@ -193,6 +196,7 @@ export default function OverviewTab({
               )}
               {analyzed.primaryEmail && (
                 <>
+                  {/* [JS/JSX Concept — Ternary operator `? :`] chooses between two mutually exclusive UI labels */}
                   <button className="btn-amber" onClick={handleCreateGmailDraft}>
                     <Mail size={13} /> {isLocalBackend ? "Create Gmail Draft (with PDF)" : "Open Gmail Compose"}
                   </button>
