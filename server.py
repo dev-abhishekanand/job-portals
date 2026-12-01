@@ -11,6 +11,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 ALLOWED_COMMANDS = {
     "git_sync": 'git add -A && git commit -m "Update daily job tracker & action queue" && git push',
+    "gmail_sync": 'python sync_gmail_alerts.py',
     "open_naukri": 'start "" "https://www.naukri.com/mnjuser/profile"',
     "open_linkedin_posts": 'start "" "https://www.linkedin.com/search/results/content/?keywords=React%20%22Immediate%20Joiner%22&datePosted=%22past-week%22"',
     "open_linkedin_settings": 'start "" "https://www.linkedin.com/jobs/application-settings/"',
@@ -110,7 +111,7 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "error": "Unknown command"})
             cmd_str = ALLOWED_COMMANDS[cmd_key]
             # Launch in a visible Command Prompt window when running shell tasks
-            if cmd_key == "git_sync":
+            if cmd_key in ("git_sync", "gmail_sync"):
                 subprocess.Popen(
                     ["cmd", "/c", "start", "cmd", "/k", f"cd /d \"{BASE_DIR}\" && {cmd_str}"],
                     shell=False,

@@ -4,6 +4,7 @@ import {
   Copy,
   ExternalLink,
   GitBranch,
+  Inbox,
   Mail,
   RefreshCw,
   RotateCcw,
@@ -62,37 +63,37 @@ const JOB_STATUSES = [
 const DAILY_TASKS = [
   {
     id: "task-naukri-bump",
-    time: "8:30 AM • Morning Peak",
+    time: "8:00 AM • Morning Peak",
     title: "Bump Naukri Profile & Apply (5–10 jobs)",
     desc: "Save headline on Naukri so you rank #1 in recruiter searches, then apply to 24h–7d React roles.",
   },
   {
     id: "task-instahyre-hirist",
-    time: "9:00 AM • Morning Peak",
+    time: "8:30 AM • Morning Peak",
     title: "Run Instahyre & Hirist 1-Click Apply",
     desc: "Apply to fresh matching React.js / Next.js / Frontend roles (highest callback rate in India).",
   },
   {
     id: "task-linkedin-apply",
-    time: "9:15 AM • Morning Peak",
+    time: "9:00 AM • Morning Peak",
     title: "LinkedIn Easy Apply (10–15/day max, Past Week)",
     desc: "Keep daily volume safe to avoid account restrictions; skip unverified custom questions.",
   },
   {
     id: "task-outreach",
-    time: "12:30 PM • Midday Window",
+    time: "2:00 PM • Midday Window",
     title: "Send 5–15 Direct Outreach DMs / Emails",
     desc: "Use the ≤200-char pitches below for Hiring Now / Immediate Joiner posts on LinkedIn.",
   },
   {
-    id: "task-wellfound-cutshort",
-    time: "12:45 PM • Midday Window",
-    title: "Submit Wellfound & Cutshort Applications",
-    desc: "Click Open & Apply on queued startup roles and paste the tailored cover note.",
+    id: "task-gmail-wellfound",
+    time: "2:15 PM • Midday Window",
+    title: "Review Gmail Job Section + Wellfound & Cutshort",
+    desc: "Check 8AM/2PM/8PM Gmail-synced alerts, click Open & Apply, and paste tailored cover notes.",
   },
   {
     id: "task-post-sync",
-    time: "6:00 PM • Evening Routine",
+    time: "8:00 PM • Evening Routine",
     title: "Publish Daily Niche Post & Sync to GitHub",
     desc: "Post today's React/Next.js insight on LinkedIn, review callbacks, and click Sync & Push to GitHub.",
   },
@@ -109,6 +110,9 @@ const STORAGE_KEY_DONE = "job_dashboard_done_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
 const STORAGE_KEY_STATUS = "job_dashboard_job_status_v1";
 
+const isGmailItem = (item: ActionItem) =>
+  item.portal.toLowerCase().includes("gmail") || item.id.startsWith("gmail-");
+
 export default function App() {
   const [state, setState] = useState<DashboardState>({
     applied_jobs: [],
@@ -117,7 +121,7 @@ export default function App() {
     updated_at: "Loading...",
   });
   const [isLocalBackend, setIsLocalBackend] = useState(false);
-  const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply">("all");
+  const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply" | "gmail">("all");
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
   const [toast, setToast] = useState<string | null>(null);
@@ -219,9 +223,7 @@ export default function App() {
       return;
     }
 
-    if (command === "git_sync") {
-      notify("Run start_dashboard.bat locally to use CMD Git Sync.");
-    }
+    notify("Run start_dashboard.bat (or run_gmail_sync.bat) locally for CMD commands.");
   };
 
   const toggleItem = async (id: string) => {
@@ -274,11 +276,17 @@ export default function App() {
     notify(`Updated status → ${status}`);
   };
 
+  const gmailItems = state.action_queue.filter(isGmailItem);
+  const nonGmailItems = state.action_queue.filter((i) => !isGmailItem(i));
   const pendingCount = state.action_queue.filter((i) => !i.done).length;
   const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
-  const filteredQueue = state.action_queue.filter(
-    (item) => queueFilter === "all" || item.type === queueFilter
-  );
+
+  const filteredQueue = state.action_queue.filter((item) => {
+    if (queueFilter === "gmail") return isGmailItem(item);
+    if (queueFilter === "outreach") return item.type === "outreach";
+    if (queueFilter === "apply") return item.type === "apply" && !isGmailItem(item);
+    return !isGmailItem(item);
+  });
 
   const portals = ["All", ...Array.from(new Set(state.applied_jobs.map((j) => j.portal)))];
   const filteredJobs = state.applied_jobs.filter((j) => {
@@ -291,6 +299,61 @@ export default function App() {
       (j.location || "").toLowerCase().includes(q);
     return matchesPortal && matchesSearch;
   });
+
+  const renderCard = (item: ActionItem) => {
+    const pitchLen = item.pitch?.length || 0;
+    const isOverLimit = item.type === "outreach" && pitchLen > 200;
+    return (
+      <div key={item.id} className={`card ${item.done ? "done" : ""}`}>
+        <div>
+          <span className="badge">
+            {item.portal} &bull; {item.type.toUpperCase()}
+          </span>
+          <div className="card-title">{item.title}</div>
+          <div className="card-meta">
+            {item.company}
+            {item.location ? ` • ${item.location}` : ""}
+          </div>
+          <a className="card-link" href={item.url} target="_blank" rel="noreferrer">
+            {item.url}
+          </a>
+        </div>
+        {item.pitch && (
+          <div>
+            <div className="pitch-box">{item.pitch}</div>
+            {item.type === "outreach" && (
+              <div className={`char-count ${isOverLimit ? "over" : ""}`}>
+                {pitchLen} / 200 chars (LinkedIn connection note limit)
+              </div>
+            )}
+          </div>
+        )}
+        <div className="actions">
+          <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
+            <ExternalLink size={13} /> Open &amp; {item.type === "outreach" ? "DM" : "Apply"}
+          </a>
+          {item.pitch && (
+            <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
+              <Copy size={13} /> Copy Pitch
+            </button>
+          )}
+          {item.email && (
+            <a
+              className="btn btn-amber"
+              href={`mailto:${item.email}?subject=${encodeURIComponent(
+                `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`
+              )}&body=${encodeURIComponent(item.pitch || "")}`}
+            >
+              <Mail size={13} /> Email
+            </a>
+          )}
+          <button className="btn-green" onClick={() => toggleItem(item.id)}>
+            <CheckCircle2 size={13} /> {item.done ? "Undo" : "Mark Done"}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="container">
@@ -312,8 +375,12 @@ export default function App() {
           <div className="stat-lbl">Jobs Applied</div>
         </div>
         <div className="stat">
+          <div className="stat-val">{gmailItems.filter((i) => !i.done).length}</div>
+          <div className="stat-lbl">Gmail Job Section Pending</div>
+        </div>
+        <div className="stat">
           <div className="stat-val">{pendingCount}</div>
-          <div className="stat-lbl">Pending Manual Actions</div>
+          <div className="stat-lbl">Total Pending Actions</div>
         </div>
         <div className="stat">
           <div className="stat-val">
@@ -331,16 +398,19 @@ export default function App() {
 
       <div className="toolbar">
         <button className="btn-primary" onClick={() => runCmd("open_naukri")}>
-          <RefreshCw size={15} /> 1-Click Naukri Profile Bump
+          <RefreshCw size={14} /> 1-Click Naukri Bump
         </button>
         <button className="btn-primary" onClick={() => runCmd("open_linkedin_posts")}>
-          <Search size={15} /> Search LinkedIn Hiring Posts
+          <Search size={14} /> LinkedIn Hiring Posts
+        </button>
+        <button className="btn-amber" onClick={() => runCmd("gmail_sync")}>
+          <Inbox size={14} /> Run Gmail Sync Now (CMD)
         </button>
         <button className="btn-ghost" onClick={() => runCmd("open_linkedin_settings")}>
-          <Terminal size={15} /> LinkedIn Resume Settings
+          <Terminal size={14} /> LinkedIn Resume Settings
         </button>
         <button className="btn-purple" onClick={() => runCmd("git_sync")}>
-          <GitBranch size={15} /> Sync &amp; Push to GitHub (CMD)
+          <GitBranch size={14} /> Sync &amp; Push to GitHub (CMD)
         </button>
       </div>
 
@@ -348,7 +418,7 @@ export default function App() {
         <div className="section-head">
           <h2>Day-to-Day Tasks (Daily Routine)</h2>
           <button className="btn-ghost" onClick={resetRoutine}>
-            <RotateCcw size={14} /> Reset Today
+            <RotateCcw size={13} /> Reset Today
           </button>
         </div>
         <div className="routine-list">
@@ -374,15 +444,35 @@ export default function App() {
 
       <section>
         <div className="section-head">
-          <h2>Manual Outreach &amp; Apply Queue (One-Click Actions)</h2>
+          <h2>Gmail Job Section ({gmailItems.length})</h2>
+          <div className="sub">Auto-synced at 8:00 AM, 2:00 PM &amp; 8:00 PM from LinkedIn, Naukri &amp; Indeed alerts</div>
+        </div>
+        <div className="grid">
+          {gmailItems.length === 0 ? (
+            <div className="sub">No Gmail job alerts queued yet.</div>
+          ) : (
+            gmailItems.map(renderCard)
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head">
+          <h2>Manual Outreach &amp; Portal Queue ({nonGmailItems.length})</h2>
           <div className="filters">
-            {(["all", "outreach", "apply"] as const).map((f) => (
+            {(["all", "outreach", "apply", "gmail"] as const).map((f) => (
               <button
                 key={f}
                 className={`btn-ghost ${queueFilter === f ? "active" : ""}`}
                 onClick={() => setQueueFilter(f)}
               >
-                {f === "all" ? "All" : f === "outreach" ? "Direct Outreach" : "Manual Apply"}
+                {f === "all"
+                  ? "Portals & Outreach"
+                  : f === "outreach"
+                  ? "Direct Outreach"
+                  : f === "apply"
+                  ? "Wellfound / Cutshort"
+                  : "Gmail Alerts"}
               </button>
             ))}
           </div>
@@ -391,57 +481,7 @@ export default function App() {
           {filteredQueue.length === 0 ? (
             <div className="sub">No items in this view.</div>
           ) : (
-            filteredQueue.map((item) => {
-              const pitchLen = item.pitch?.length || 0;
-              const isOverLimit = item.type === "outreach" && pitchLen > 200;
-              return (
-                <div key={item.id} className={`card ${item.done ? "done" : ""}`}>
-                  <div>
-                    <span className="badge">
-                      {item.portal} &bull; {item.type.toUpperCase()}
-                    </span>
-                    <div className="card-title">{item.title}</div>
-                    <div className="card-meta">
-                      {item.company}
-                      {item.location ? ` • ${item.location}` : ""}
-                    </div>
-                  </div>
-                  {item.pitch && (
-                    <div>
-                      <div className="pitch-box">{item.pitch}</div>
-                      {item.type === "outreach" && (
-                        <div className={`char-count ${isOverLimit ? "over" : ""}`}>
-                          {pitchLen} / 200 chars (LinkedIn connection note limit)
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="actions">
-                    <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
-                      <ExternalLink size={14} /> Open &amp; {item.type === "outreach" ? "DM" : "Apply"}
-                    </a>
-                    {item.pitch && (
-                      <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
-                        <Copy size={14} /> Copy Pitch
-                      </button>
-                    )}
-                    {item.email && (
-                      <a
-                        className="btn btn-amber"
-                        href={`mailto:${item.email}?subject=${encodeURIComponent(
-                          `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`
-                        )}&body=${encodeURIComponent(item.pitch || "")}`}
-                      >
-                        <Mail size={14} /> Email
-                      </a>
-                    )}
-                    <button className="btn-green" onClick={() => toggleItem(item.id)}>
-                      <CheckCircle2 size={14} /> {item.done ? "Undo" : "Mark Done"}
-                    </button>
-                  </div>
-                </div>
-              );
-            })
+            filteredQueue.map(renderCard)
           )}
         </div>
       </section>
@@ -456,16 +496,21 @@ export default function App() {
                   Day {p.day} &bull; {p.status.toUpperCase()}
                 </span>
                 <div className="card-title">{p.topic}</div>
+                {p.url && (
+                  <a className="card-link" href={p.url} target="_blank" rel="noreferrer">
+                    {p.url}
+                  </a>
+                )}
               </div>
               <div className="pitch-box">{p.content}</div>
               <div className="actions">
                 {p.url && (
                   <a className="btn btn-primary" href={p.url} target="_blank" rel="noreferrer">
-                    <ExternalLink size={14} /> View Post
+                    <ExternalLink size={13} /> View Post
                   </a>
                 )}
                 <button className="btn-ghost" onClick={() => copyText(p.content)}>
-                  <Copy size={14} /> Copy Post
+                  <Copy size={13} /> Copy Post
                 </button>
               </div>
             </div>
