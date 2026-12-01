@@ -89,6 +89,7 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 "applied_jobs": read_json("applied_jobs.json", []),
                 "action_queue": read_json("action_queue.json", []),
                 "followup_queue": read_json("followup_queue.json", []),
+                "closed_jobs": read_json("closed_jobs.json", []),
                 "posts_queue": read_json("posts_queue.json", []),
                 "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             }
@@ -140,6 +141,23 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             item_id = data.get("id")
             followups = [f for f in read_json("followup_queue.json", []) if f.get("id") != item_id]
             write_json("followup_queue.json", followups)
+            return self._send_json(200, {"ok": True})
+
+        if parsed.path == "/api/queue/close":
+            item_id = data.get("id")
+            queue = read_json("action_queue.json", [])
+            closed = read_json("closed_jobs.json", [])
+            remaining = []
+            today = datetime.now().strftime("%Y-%m-%d")
+            for item in queue:
+                if item.get("id") == item_id:
+                    item["closed_at"] = today
+                    if not is_duplicate(item, closed):
+                        closed.insert(0, item)
+                else:
+                    remaining.append(item)
+            write_json("action_queue.json", remaining)
+            write_json("closed_jobs.json", closed)
             return self._send_json(200, {"ok": True})
 
         if parsed.path == "/api/queue/add":

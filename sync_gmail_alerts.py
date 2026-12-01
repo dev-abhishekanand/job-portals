@@ -112,7 +112,8 @@ def main():
     queue = load_json(QUEUE_PATH)
     applied = load_json(APPLIED_PATH)
     followups = load_json(FOLLOWUP_PATH)
-    all_existing = queue + applied + followups
+    closed = load_json(os.path.join(BASE_DIR, "closed_jobs.json"))
+    all_existing = queue + applied + followups + closed
 
     raw = fetch_gmail_alerts()
     new_jobs = extract_jobs(raw, all_existing)

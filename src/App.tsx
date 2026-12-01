@@ -17,6 +17,7 @@ import {
   Search,
   Terminal,
   UserPlus,
+  XCircle,
 } from "lucide-react";
 
 interface ActionItem {
@@ -56,6 +57,7 @@ interface DashboardState {
   applied_jobs: AppliedJob[];
   action_queue: ActionItem[];
   followup_queue: ActionItem[];
+  closed_jobs: ActionItem[];
   posts_queue: PostItem[];
   updated_at: string;
 }
@@ -232,6 +234,7 @@ const ATS_LINKS = [
 ];
 
 const STORAGE_KEY_FOLLOWUPS = "job_dashboard_followups_v1";
+const STORAGE_KEY_CLOSED_JOBS = "job_dashboard_closed_jobs_v1";
 const STORAGE_KEY_CLOSED = "job_dashboard_closed_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
 const STORAGE_KEY_STATUS = "job_dashboard_job_status_v1";
@@ -353,11 +356,12 @@ export default function App() {
     applied_jobs: [],
     action_queue: [],
     followup_queue: [],
+    closed_jobs: [],
     posts_queue: [],
     updated_at: "Loading...",
   });
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
-  const [queueFilter, setQueueFilter] = useState<"gmail" | "outreach" | "apply">("gmail");
+  const [queueFilter, setQueueFilter] = useState<"gmail" | "outreach" | "apply" | "closed">("gmail");
   const [isLocalBackend, setIsLocalBackend] = useState(false);
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
@@ -391,19 +395,24 @@ export default function App() {
     } catch {
       setIsLocalBackend(false);
       try {
-        const [appliedRes, queueRes, followRes, postsRes] = await Promise.all([
+        const [appliedRes, queueRes, followRes, closedRes, postsRes] = await Promise.all([
           fetch("./data/applied_jobs.json"),
           fetch("./data/action_queue.json"),
           fetch("./data/followup_queue.json"),
+          fetch("./data/closed_jobs.json"),
           fetch("./data/posts_queue.json"),
         ]);
         const rawApplied: AppliedJob[] = await appliedRes.json();
         const rawQueue: ActionItem[] = await queueRes.json();
         const rawFollowups: ActionItem[] = followRes.ok ? await followRes.json() : [];
+        const rawClosedJobs: ActionItem[] = closedRes.ok ? await closedRes.json() : [];
         const posts_queue: PostItem[] = await postsRes.json();
 
         const localFollowups: ActionItem[] = JSON.parse(
           localStorage.getItem(STORAGE_KEY_FOLLOWUPS) || "[]"
+        );
+        const localClosedJobs: ActionItem[] = JSON.parse(
+          localStorage.getItem(STORAGE_KEY_CLOSED_JOBS) || "[]"
         );
         const closedIds: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_CLOSED) || "[]");
         const savedStatuses: Record<string, string> = JSON.parse(
@@ -413,6 +422,8 @@ export default function App() {
         const movedIds = new Set([
           ...rawFollowups.map((f) => f.id),
           ...localFollowups.map((f) => f.id),
+          ...rawClosedJobs.map((c) => c.id),
+          ...localClosedJobs.map((c) => c.id),
           ...closedIds,
         ]);
         const appliedUrls = new Set(
@@ -440,10 +451,16 @@ export default function App() {
           status: savedStatuses[`${job.url}::${job.title}`] || job.status,
         }));
 
+        const mergedClosedJobs = [...rawClosedJobs];
+        for (const lc of localClosedJobs) {
+          if (!mergedClosedJobs.some((c) => c.id === lc.id)) mergedClosedJobs.push(lc);
+        }
+
         setState({
           applied_jobs,
           action_queue,
           followup_queue,
+          closed_jobs: mergedClosedJobs,
           posts_queue,
           updated_at: "GitHub Pages",
         });
@@ -571,6 +588,32 @@ export default function App() {
     notify("Follow-up archived!");
   };
 
+  const markNotAccepting = async (id: string) => {
+    if (isLocalBackend) {
+      await fetch("/api/queue/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      notify("Moved to Not Accepting Applications");
+      loadState();
+      return;
+    }
+
+    const item = state.action_queue.find((i) => i.id === id);
+    if (!item) return;
+    const localClosedJobs: ActionItem[] = JSON.parse(
+      localStorage.getItem(STORAGE_KEY_CLOSED_JOBS) || "[]"
+    );
+    localStorage.setItem(STORAGE_KEY_CLOSED_JOBS, JSON.stringify([item, ...localClosedJobs]));
+    setState((prev) => ({
+      ...prev,
+      action_queue: prev.action_queue.filter((i) => i.id !== id),
+      closed_jobs: [item, ...prev.closed_jobs],
+    }));
+    notify("Moved to Not Accepting Applications");
+  };
+
   const updateJobStatus = async (job: AppliedJob, status: string) => {
     if (isLocalBackend) {
       await fetch("/api/jobs/status", {
@@ -678,7 +721,13 @@ export default function App() {
   const outreachItems = state.action_queue.filter((i) => i.type === "outreach");
   const portalItems = state.action_queue.filter((i) => i.type === "apply" && !isGmailItem(i));
   const activeQueueItems =
-    queueFilter === "gmail" ? gmailItems : queueFilter === "outreach" ? outreachItems : portalItems;
+    queueFilter === "gmail"
+      ? gmailItems
+      : queueFilter === "outreach"
+      ? outreachItems
+      : queueFilter === "apply"
+      ? portalItems
+      : state.closed_jobs;
 
   const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
 
@@ -755,6 +804,9 @@ export default function App() {
           )}
           <button className="btn-green" onClick={() => markItemDone(item.id)}>
             <CheckCircle2 size={13} /> Done
+          </button>
+          <button className="btn-ghost" onClick={() => markNotAccepting(item.id)} title="Mark as no longer accepting applications">
+            <XCircle size={13} /> Not Accepting
           </button>
         </div>
       </div>
@@ -1127,12 +1179,31 @@ export default function App() {
                 >
                   Wellfound / Cutshort ({portalItems.length})
                 </button>
+                <button
+                  className={`btn-ghost ${queueFilter === "closed" ? "active" : ""}`}
+                  onClick={() => setQueueFilter("closed")}
+                >
+                  Not Accepting ({state.closed_jobs.length})
+                </button>
               </div>
             </div>
 
             <div className="grid">
               {activeQueueItems.length === 0 ? (
-                <div className="sub">No pending items in this queue.</div>
+                <div className="sub">No items in this section.</div>
+              ) : queueFilter === "closed" ? (
+                state.closed_jobs.map((item) => (
+                  <div key={item.id} className="card done">
+                    <div>
+                      <span className="badge badge-due">{item.portal} &bull; NOT ACCEPTING</span>
+                      <div className="card-title">{item.title}</div>
+                      <div className="card-meta">{item.company}</div>
+                      <a className="card-link" href={item.url} target="_blank" rel="noreferrer">
+                        {item.url}
+                      </a>
+                    </div>
+                  </div>
+                ))
               ) : (
                 activeQueueItems.map(renderCard)
               )}
