@@ -6,7 +6,9 @@ import secrets
 import subprocess
 import sys
 import json
-from datetime import date
+from datetime import date, datetime, timezone
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse, urlsplit
@@ -17,6 +19,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from tracking.store import APPLICATION_STATUSES, JobTracker
 from matching.shortlist import build_daily_shortlist
 from scripts.scan_monitor import read_scan_log_tail, read_scan_status, scan_is_active
+from gmail_integration.store import GmailStore
+from gmail_integration.service import gmail_is_connected, sync_gmail
 
 
 def esc(value):
@@ -42,6 +46,33 @@ def load_matching_profile():
         return {}
 
 
+
+def render_gmail_panel(tracker, token):
+    store = GmailStore(tracker.db_path)
+    counts = store.counts()
+    connected = gmail_is_connected()
+    last_sync = store.get_state("last_sync_at", "Never") or "Never"
+    pending = store.list_messages("pending", 50)
+    cards = []
+    for item in pending:
+        proposed = item.get("proposed_status")
+        matched = bool(item.get("matched_job_url"))
+        approve = ""
+        if proposed in APPLICATION_STATUSES and matched:
+            approve = f"""<form method="post" action="/gmail-approve"><input type="hidden" name="token" value="{esc(token)}"><input type="hidden" name="message_id" value="{esc(item['message_id'])}"><button type="submit">Approve status: {esc(proposed.title())}</button></form>"""
+        elif proposed:
+            approve = "<small>Suggested status needs a manual job match before approval.</small>"
+        matched_label = (item.get("matched_company", "") + " — " + item.get("matched_title", "")).strip(" —") if matched else "No confident job match"
+        cards.append(f"""<article class="gmail-card"><b>{esc(item.get('subject') or '(No subject)')}</b><small>{esc(item.get('sender'))} · {esc(item.get('received_at'))}</small><p>{esc(item.get('snippet'))}</p><small>Type: {esc(item.get('category', 'other').replace('_', ' ').title())} · Confidence: {esc(item.get('confidence', 'low'))} · Suggested status: {esc(proposed or 'None')}</small><small>Matched job: {esc(matched_label)}</small><div class="gmail-actions"><a href="{safe_link(item.get('gmail_url'))}" target="_blank" rel="noopener noreferrer">Open email ↗</a>{approve}<form method="post" action="/gmail-ignore"><input type="hidden" name="token" value="{esc(token)}"><input type="hidden" name="message_id" value="{esc(item['message_id'])}"><button type="submit" class="secondary">Ignore</button></form></div></article>""")
+    if connected:
+        action = f"""<form method="post" action="/gmail-sync"><input type="hidden" name="token" value="{esc(token)}"><button type="submit">Sync Gmail now</button></form>"""
+        note = "Connected locally. Automatic sync runs every 12 hours while this dashboard is open."
+    else:
+        action = f"""<form method="post" action="/gmail-connect"><input type="hidden" name="token" value="{esc(token)}"><button type="submit">Connect Gmail (read-only)</button></form>"""
+        note = "Place your Google Desktop OAuth JSON at config/gmail_credentials.json, then connect."
+    empty = '<p class="notice">No pending Gmail items. Connect Gmail and sync to review job-related messages.</p>'
+    return f"""<section class="panel gmail-panel"><h2>Gmail job-email review</h2><p class="notice">Pending: {counts['pending']} · Approved: {counts['approved']} · Ignored: {counts['ignored']} · Last sync: {esc(last_sync)}</p><p>{esc(note)}</p>{action}<div class="gmail-grid">{''.join(cards) or empty}</div><p class="notice">Nothing changes automatically. Approving a matched suggestion updates the tracker; Gmail messages are never modified.</p></section>"""
+
 def render_page(tracker, token, search="", status="not_applied", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
@@ -53,6 +84,7 @@ def render_page(tracker, token, search="", status="not_applied", match="all", pa
     scan_status = read_scan_status()
     scan_log = read_scan_log_tail()
     scan_running = scan_is_active(scan_status)
+    gmail_panel = render_gmail_panel(tracker, token)
     strong_count = sum(1 for job in all_jobs if job["match_status"] == "strong")
     potential_count = sum(1 for job in all_jobs if job["match_status"] == "potential")
     if status != "all" and status not in APPLICATION_STATUSES:
@@ -238,7 +270,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .shortlist-card h3{{font-size:14px;margin:0 0 3px}}.shortlist-card .priority{{font-weight:750;color:#2447b8}}
 .shortlist-card ul{{padding-left:18px;margin:8px 0;color:var(--muted);font-size:12px}}
 .shortlist-card .shortlist-actions{{display:flex;gap:12px;align-items:center;flex-wrap:wrap}}
-.secondary{{background:#475569}}.inline-action{{margin-top:8px}}.inline-action button{{padding:7px 9px;font-size:11px}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
+.secondary{{background:#475569}}.inline-action{{margin-top:8px}}.inline-action button{{padding:7px 9px;font-size:11px}}.gmail-panel{{margin:18px 0}}.gmail-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:14px}}.gmail-card{{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff;min-width:0}}.gmail-card p{{overflow-wrap:anywhere}}.gmail-actions{{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}}.gmail-actions button{{padding:7px 9px;font-size:11px}}@media(max-width:850px){{.stats{{grid-template-columns:repeat(3,1fr)}}.lower{{grid-template-columns:1fr}}}}
 @media(max-width:480px){{.stats{{grid-template-columns:repeat(2,1fr)}}main{{padding:0 12px}}header{{padding:20px}}.add-form{{grid-template-columns:1fr}}.add-form .wide{{grid-column:auto}}}}
 </style></head><body>
 <header><h1>My Job Tracker</h1><p>Private application pipeline · data stays in your local SQLite database</p></header>
@@ -258,6 +290,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
   <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
 </section>
 <section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
+{gmail_panel}
 <section class="panel daily-shortlist">
 <h2>Today's priority shortlist</h2>
 <p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches. Only jobs with a verified source posting date from today through the last 7 days are shown; older, future-dated or undated jobs are excluded. Priority is a review aid, not an eligibility guarantee.</p>
@@ -399,6 +432,38 @@ def create_handler(tracker, token):
                         cwd=str(PROJECT_ROOT),
                         creationflags=subprocess.CREATE_NEW_CONSOLE,
                     )
+                elif self.path == "/gmail-connect":
+                    credentials = PROJECT_ROOT / "config" / "gmail_credentials.json"
+                    if not credentials.is_file():
+                        raise FileNotFoundError("Place your Google Desktop OAuth JSON at config/gmail_credentials.json first. See docs/GMAIL_INTEGRATION.md.")
+                    subprocess.Popen(
+                        [sys.executable, str(PROJECT_ROOT / "scripts" / "gmail_auth.py")],
+                        cwd=str(PROJECT_ROOT), creationflags=subprocess.CREATE_NEW_CONSOLE,
+                    )
+                elif self.path == "/gmail-sync":
+                    if not gmail_is_connected():
+                        raise RuntimeError("Connect Gmail first using the read-only OAuth setup.")
+                    threading.Thread(target=_run_gmail_sync, args=(tracker,), daemon=True, name="gmail-manual-sync").start()
+                elif self.path == "/gmail-ignore":
+                    if not GmailStore(tracker.db_path).set_review_status(value("message_id"), "ignored"):
+                        raise ValueError("This Gmail item is no longer pending review.")
+                elif self.path == "/gmail-approve":
+                    gmail_store = GmailStore(tracker.db_path)
+                    message_id = value("message_id")
+                    item = next((row for row in gmail_store.list_messages("pending", 500) if row["message_id"] == message_id), None)
+                    if not item:
+                        raise ValueError("This Gmail item is no longer pending review.")
+                    proposed = item.get("proposed_status")
+                    if proposed not in APPLICATION_STATUSES or not item.get("matched_job_url"):
+                        raise ValueError("This email has no confident job/status match. Update the tracker manually.")
+                    if not tracker.update_application(
+                        item["matched_job_url"], proposed,
+                        notes="Approved from Gmail: " + (item.get("subject") or "Job email"),
+                        applied_via="Gmail email review",
+                    ):
+                        raise ValueError("The matched job is no longer in the tracker.")
+                    if not gmail_store.set_review_status(message_id, "approved"):
+                        raise ValueError("The application status was updated, but the email review state changed concurrently. Refresh and verify the tracker.")
                 elif self.path == "/add":
                     tracker.add_manual_job(value("company"), value("title"), value("url"),
                                            value("location"), value("source") or "manual")
@@ -436,6 +501,39 @@ def create_handler(tracker, token):
     return Handler
 
 
+
+_gmail_sync_lock = threading.Lock()
+
+
+def _run_gmail_sync(tracker):
+    if not _gmail_sync_lock.acquire(blocking=False):
+        print("Gmail sync is already running; ignoring duplicate request.")
+        return
+    try:
+        result = sync_gmail(tracker, GmailStore(tracker.db_path), initial_days=90)
+        print("Gmail manual sync:", result)
+    except Exception as error:
+        print("Gmail manual sync failed:", error)
+    finally:
+        _gmail_sync_lock.release()
+
+def _gmail_auto_sync_loop(tracker):
+    store = GmailStore(tracker.db_path)
+    while True:
+        try:
+            if gmail_is_connected() and _gmail_sync_lock.acquire(blocking=False):
+                try:
+                    last_sync = store.get_state("last_sync_epoch", "")
+                    due = not last_sync or (datetime.now(timezone.utc).timestamp() - int(last_sync)) >= 12 * 60 * 60
+                    if due:
+                        result = sync_gmail(tracker, store, initial_days=90)
+                        print("Gmail background sync:", result)
+                finally:
+                    _gmail_sync_lock.release()
+        except Exception as error:
+            print("Gmail background sync failed:", error)
+        time.sleep(300)
+
 def main():
     parser = argparse.ArgumentParser(description="Run the private local job tracker dashboard.")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback only; do not expose publicly.")
@@ -446,7 +544,9 @@ def main():
     if not 1024 <= args.port <= 65535:
         raise SystemExit("Port must be between 1024 and 65535.")
     token = secrets.token_urlsafe(32)
-    server = ThreadingHTTPServer((args.host, args.port), create_handler(JobTracker(), token))
+    tracker = JobTracker()
+    server = ThreadingHTTPServer((args.host, args.port), create_handler(tracker, token))
+    threading.Thread(target=_gmail_auto_sync_loop, args=(tracker,), daemon=True, name="gmail-auto-sync").start()
     print(f"Job tracker dashboard: http://127.0.0.1:{args.port}")
     print("Local-only server. Press Ctrl+C to stop.")
     try:

@@ -233,3 +233,14 @@ def test_dashboard_can_explicitly_show_all_application_statuses(tmp_path):
     assert "Applied React Role" in active_jobs_table
     assert "Open React Role" in active_jobs_table
 
+
+
+def test_dashboard_renders_gmail_review_panel(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+
+    page = render_page(tracker, "gmail-test-token")
+
+    assert "Gmail job-email review" in page
+    assert "read-only" in page
+    assert "Connect Gmail (read-only)" in page
+    assert "Nothing changes automatically" in page

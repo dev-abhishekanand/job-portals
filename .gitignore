@@ -15,6 +15,8 @@ env/
 !.env.example
 config/profile.json
 config/applicant.json
+config/gmail_credentials.json
+config/gmail_token.json
 credentials.json
 token.json
 *service-account*.json
