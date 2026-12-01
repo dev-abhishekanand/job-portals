@@ -42,12 +42,13 @@ def load_matching_profile():
         return {}
 
 
-def render_page(tracker, token, search="", status="all", match="all", page_number=1):
+def render_page(tracker, token, search="", status="not_applied", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
     all_jobs = tracker.list_jobs(limit=5000)
     jobs = all_jobs
     recent_scans = tracker.recent_scan_runs(5)
     follow_ups = tracker.upcoming_follow_ups(14)
+    applied_jobs = tracker.list_applications(limit=100)
     new_matches = tracker.new_matches(1)
     scan_status = read_scan_status()
     scan_log = read_scan_log_tail()
@@ -262,6 +263,8 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <p class="notice">Top {len(daily_shortlist)} un-applied strong / potential matches. Only jobs with a verified source posting date from today through the last 7 days are shown; older, future-dated or undated jobs are excluded. Priority is a review aid, not an eligibility guarantee.</p>
 <div class="shortlist-grid">{shortlist_cards}</div>
 </section>
+<h2>Jobs to review and apply</h2>
+<p class="notice">Only jobs marked Not applied are shown by default. Change the status filter to view another stage or all saved jobs.</p>
 <form class="toolbar" method="get" action="/">
 <input type="search" name="q" value="{esc(search)}" placeholder="Search company, role, location or notes">
 <select name="status">{status_options}</select><select name="match">{match_options}</select><button type="submit">Filter</button>
@@ -270,6 +273,19 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 <div class="table-wrap"><table><thead><tr><th>Role</th><th>Pipeline status</th><th>Dates</th><th>Update application</th></tr></thead>
 <tbody>{table}</tbody></table></div>
 {pagination}
+<section class="panel applied-pipeline">
+<h2>Applied applications ({dashboard["total_applications"]})</h2>
+<p class="notice">These jobs are kept here after you mark them as applied, so they no longer clutter the jobs-to-apply list. Use the follow-up date to track the next action. Showing the latest {len(applied_jobs)} applications (up to 100).</p>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Status</th><th>Applied on</th><th>Follow-up</th><th>Application details</th></tr></thead><tbody>
+{"".join(
+    f'<tr><td><b>{esc(job.get("title") or "Untitled role")}</b><small>{esc(job.get("company") or "Company not listed")} · {esc(job.get("location") or "Location not specified")}</small><a href="{safe_link(job.get("job_url"))}" target="_blank" rel="noopener noreferrer">Open job ↗</a></td>'
+    f'<td><span class="pill">{esc(labels.get(job.get("application_status"), job.get("application_status") or "Applied"))}</span></td>'
+    f'<td>{esc(job.get("applied_at") or "—")}</td><td>{esc(job.get("follow_up_date") or "Not scheduled")}</td>'
+    f'<td><small>Via: {esc(job.get("applied_via") or "—")}</small><small>Application ID: {esc(job.get("application_id") or "—")}</small><small>Recruiter: {esc(job.get("recruiter") or "—")}</small></td></tr>'
+    for job in applied_jobs
+) or '<tr><td colspan="5" class="empty">No applications recorded yet. After submitting a job, change its status to Applied in the jobs list.</td></tr>'}
+</tbody></table></div>
+</section>
 <div class="lower">
 <section class="panel"><h2>Follow-ups due / coming up (14 days)</h2>
 {''.join(f'<p><b>{esc(item["company"])} — {esc(item["title"])}</b><small>{esc(item.get("follow_up_date") or "")} · {esc(item.get("application_status") or "")}</small><a href="{safe_link(item["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></p>' for item in follow_ups) or '<p class="notice">No follow-ups due in the next 14 days.</p>'}
@@ -328,7 +344,7 @@ def create_handler(tracker, token):
                 return
             query = parse_qs(parsed.query)
             search = query.get("q", [""])[0][:120]
-            status = query.get("status", ["all"])[0]
+            status = query.get("status", ["not_applied"])[0]
             match = query.get("match", ["all"])[0]
             try:
                 page_number = int(query.get("page", ["1"])[0])
