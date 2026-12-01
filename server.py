@@ -31,9 +31,13 @@ def write_json(filename, data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
+DIST_DIR = os.path.join(BASE_DIR, "dist")
+
+
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=BASE_DIR, **kwargs)
+        serve_dir = DIST_DIR if os.path.exists(os.path.join(DIST_DIR, "index.html")) else BASE_DIR
+        super().__init__(*args, directory=serve_dir, **kwargs)
 
     def _send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -46,7 +50,10 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/":
-            self.path = "/daily_dashboard.html"
+            if os.path.exists(os.path.join(DIST_DIR, "index.html")):
+                self.path = "/index.html"
+            else:
+                self.path = "/daily_dashboard.html"
             return super().do_GET()
         if parsed.path == "/api/state":
             state = {
