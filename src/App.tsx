@@ -279,6 +279,26 @@ const buildGmailComposeUrl = (to: string, subject: string, body: string) =>
     subject
   )}&body=${encodeURIComponent(body)}`;
 
+const buildOutreachEmail = (item: ActionItem) => {
+  const firstName = item.company.includes("—")
+    ? item.company.split("—")[1].trim().split(" ")[0]
+    : "Hiring Team";
+  const companyName = item.company.includes("—")
+    ? item.company.split("—")[0].trim()
+    : item.company;
+  const plain = `Hi ${firstName},\n\nI saw your hiring post for ${item.title} at ${companyName}. I bring 3.5+ years of production experience in React.js, Next.js, TypeScript, Redux Toolkit, and TanStack Query.\n\nI am available immediately (0 days notice). My resume is attached below. Looking forward to hearing from you!\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
+  const html = `<p>Hi ${firstName},</p>
+<p>I saw your hiring post for <strong>${item.title}</strong> at ${companyName}. I bring <strong>3.5+ years of production experience</strong> in React.js, Next.js, TypeScript, Redux Toolkit, and TanStack Query.</p>
+<p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>
+<p>Best regards,<br>
+<strong>Abhishek Anand</strong><br>
++91-8839617601 | <a href="mailto:abhishek.anand.7601@gmail.com">abhishek.anand.7601@gmail.com</a><br>
+Portfolio: <a href="https://dev-abhishekanand.github.io/">https://dev-abhishekanand.github.io/</a><br>
+LinkedIn: <a href="https://www.linkedin.com/in/abhishekreactdeveloper/">https://www.linkedin.com/in/abhishekreactdeveloper/</a></p>`;
+  const subject = `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`;
+  return { subject, plain, html };
+};
+
 const SKILL_LIST = [
   "React",
   "Next.js",
@@ -710,6 +730,26 @@ export default function App() {
     setPasteText("");
   };
 
+  const handleOpenOutreachGmail = async (item: ActionItem) => {
+    if (!item.email) return;
+    const { subject, plain, html } = buildOutreachEmail(item);
+    if (isLocalBackend) {
+      const res = await fetch("/api/draft/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: item.email, subject, html_body: html }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        notify(`Draft with Resume created for ${item.email}! Opening Gmail Drafts...`);
+        window.open("https://mail.google.com/mail/u/0/#drafts", "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
+    window.open(buildGmailComposeUrl(item.email, subject, plain), "_blank", "noopener,noreferrer");
+    notify("Opened formatted Gmail! Attach Abhishek_Anand_Frontend_Resume.pdf from Downloads.");
+  };
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const dueFollowups = state.followup_queue.filter(
     (item) => !item.follow_up_due || item.follow_up_due <= todayStr
@@ -789,18 +829,13 @@ export default function App() {
             </button>
           )}
           {item.email && (
-            <a
-              className="btn btn-amber"
-              href={buildGmailComposeUrl(
-                item.email,
-                `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
-                item.pitch || ""
-              )}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              className="btn-amber"
+              onClick={() => handleOpenOutreachGmail(item)}
+              title="Creates Gmail Draft with Resume (Local) or opens formatted Gmail Compose"
             >
               <Mail size={13} /> Gmail
-            </a>
+            </button>
           )}
           <button className="btn-green" onClick={() => markItemDone(item.id)}>
             <CheckCircle2 size={13} /> Done
