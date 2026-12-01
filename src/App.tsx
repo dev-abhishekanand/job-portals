@@ -48,6 +48,15 @@ interface DashboardState {
   updated_at: string;
 }
 
+const FALLBACK_URLS: Record<string, string> = {
+  open_naukri: "https://www.naukri.com/mnjuser/profile",
+  open_linkedin_posts:
+    "https://www.linkedin.com/search/results/content/?keywords=React%20%22Immediate%20Joiner%22&datePosted=%22past-week%22",
+  open_linkedin_settings: "https://www.linkedin.com/jobs/application-settings/",
+};
+
+const STORAGE_KEY_DONE = "job_dashboard_done_ids_v1";
+
 export default function App() {
   const [state, setState] = useState<DashboardState>({
     applied_jobs: [],
@@ -55,18 +64,46 @@ export default function App() {
     posts_queue: [],
     updated_at: "Loading...",
   });
+  const [isLocalBackend, setIsLocalBackend] = useState(false);
   const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply">("all");
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2200);
+    setTimeout(() => setToast(null), 2400);
   };
 
   const loadState = async () => {
-    const res = await fetch("/api/state");
-    const data: DashboardState = await res.json();
-    setState(data);
+    try {
+      const res = await fetch("/api/state");
+      if (!res.ok) throw new Error("Local API unavailable");
+      const data: DashboardState = await res.json();
+      setIsLocalBackend(true);
+      setState(data);
+    } catch {
+      setIsLocalBackend(false);
+      const [appliedRes, queueRes, postsRes] = await Promise.all([
+        fetch("./data/applied_jobs.json"),
+        fetch("./data/action_queue.json"),
+        fetch("./data/posts_queue.json"),
+      ]);
+      const applied_jobs: AppliedJob[] = await appliedRes.json();
+      const rawQueue: ActionItem[] = await queueRes.json();
+      const posts_queue: PostItem[] = await postsRes.json();
+
+      const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
+      const action_queue = rawQueue.map((item) => ({
+        ...item,
+        done: item.done || savedDone.includes(item.id),
+      }));
+
+      setState({
+        applied_jobs,
+        action_queue,
+        posts_queue,
+        updated_at: "GitHub Pages (Static + LocalStorage)",
+      });
+    }
   };
 
   useEffect(() => {
@@ -79,22 +116,49 @@ export default function App() {
   };
 
   const runCmd = async (command: string) => {
-    const res = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command }),
-    });
-    const data = await res.json();
-    notify(data.ok ? `Launched: ${command}` : `Error: ${data.error}`);
+    if (isLocalBackend) {
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command }),
+      });
+      const data = await res.json();
+      notify(data.ok ? `Launched: ${command}` : `Error: ${data.error}`);
+      return;
+    }
+
+    if (FALLBACK_URLS[command]) {
+      window.open(FALLBACK_URLS[command], "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    if (command === "git_sync") {
+      notify("Run start_dashboard.bat locally to use CMD Git Sync.");
+    }
   };
 
   const toggleItem = async (id: string) => {
-    await fetch("/api/queue/toggle", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    loadState();
+    if (isLocalBackend) {
+      await fetch("/api/queue/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      loadState();
+      return;
+    }
+
+    const savedDone: string[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DONE) || "[]");
+    const nextDone = savedDone.includes(id)
+      ? savedDone.filter((x) => x !== id)
+      : [...savedDone, id];
+    localStorage.setItem(STORAGE_KEY_DONE, JSON.stringify(nextDone));
+    setState((prev) => ({
+      ...prev,
+      action_queue: prev.action_queue.map((item) =>
+        item.id === id ? { ...item, done: !item.done } : item
+      ),
+    }));
   };
 
   const pendingCount = state.action_queue.filter((i) => !i.done).length;
@@ -112,7 +176,9 @@ export default function App() {
             Abhishek Anand &bull; React.js / Next.js / TypeScript &bull; Immediate Joiner (0 Days Notice)
           </div>
         </div>
-        <div className="sub">Last synced: {state.updated_at}</div>
+        <div className="sub">
+          {isLocalBackend ? `Local Mode • Synced: ${state.updated_at}` : state.updated_at}
+        </div>
       </header>
 
       <div className="stats">
