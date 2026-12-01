@@ -35,9 +35,21 @@ def canonical_url(url: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
 
 
+def normalize_company(company: str) -> str:
+    c = (company or "").split("—")[0].split(" - ")[0].strip().lower()
+    c = re.sub(r"\b(pvt\.?|private|ltd\.?|limited|inc\.?|llp|technologies|technology|solutions|services|india)\b", "", c)
+    return re.sub(r"[^a-z0-9]+", " ", c).strip()
+
+
+def normalize_title(title: str) -> str:
+    t = (title or "").strip().lower()
+    t = t.replace("react.js", "react").replace("reactjs", "react").replace("next.js", "nextjs")
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
 def job_dedupe_key(item: dict) -> tuple[str, str]:
     c_url = canonical_url(item.get("url", ""))
-    ct = f"{item.get('company', '').strip().lower()}::{item.get('title', '').strip().lower()}"
+    ct = f"{normalize_company(item.get('company', ''))}::{normalize_title(item.get('title', ''))}"
     return (c_url, ct)
 
 
@@ -45,7 +57,7 @@ def is_duplicate(item: dict, existing: list) -> bool:
     c_url, ct = job_dedupe_key(item)
     for ex in existing:
         ex_url, ex_ct = job_dedupe_key(ex)
-        if ct and ct == ex_ct:
+        if ct and "::" in ct and ct != "::" and ct == ex_ct:
             return True
         if c_url and c_url == ex_url and "instahyre.com/candidate/opportunities" not in c_url:
             return True
@@ -71,9 +83,20 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         serve_dir = DIST_DIR if os.path.exists(os.path.join(DIST_DIR, "index.html")) else BASE_DIR
         super().__init__(*args, directory=serve_dir, **kwargs)
 
+    def _send_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
     def _send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
+        self._send_cors_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

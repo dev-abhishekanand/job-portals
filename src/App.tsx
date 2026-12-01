@@ -255,6 +255,32 @@ const canonicalUrl = (url: string) => {
   return url.split("?")[0].replace(/\/+$/, "");
 };
 
+const normalizeCompany = (company: string) =>
+  (company || "")
+    .split("—")[0]
+    .split(" - ")[0]
+    .toLowerCase()
+    .replace(/\b(pvt\.?|private|ltd\.?|limited|inc\.?|llp|technologies|technology|solutions|services|india)\b/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const normalizeTitle = (title: string) =>
+  (title || "")
+    .toLowerCase()
+    .replace(/react\.js|reactjs/g, "react")
+    .replace(/next\.js/g, "nextjs")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const companyTitleKey = (company: string, title: string) =>
+  `${normalizeCompany(company)}::${normalizeTitle(title)}`;
+
+const LOCAL_API_BASE =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+    ? ""
+    : "http://127.0.0.1:3847";
+
 const addDays = (dateStr: string, days: number) => {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + days);
@@ -499,7 +525,7 @@ export default function App() {
 
   const loadState = async () => {
     try {
-      const res = await fetch("/api/state");
+      const res = await fetch(`${LOCAL_API_BASE}/api/state`);
       if (!res.ok) throw new Error("Local API unavailable");
       const data: DashboardState = await res.json();
       setIsLocalBackend(true);
@@ -536,7 +562,13 @@ export default function App() {
 
         const mergedApplied = [...rawApplied];
         for (const la of localApplied) {
-          if (!mergedApplied.some((a) => canonicalUrl(a.url) === canonicalUrl(la.url) && a.title === la.title)) {
+          if (
+            !mergedApplied.some(
+              (a) =>
+                (canonicalUrl(a.url) && canonicalUrl(a.url) === canonicalUrl(la.url) && !a.url.includes("instahyre")) ||
+                companyTitleKey(a.company, a.title) === companyTitleKey(la.company, la.title)
+            )
+          ) {
             mergedApplied.push(la);
           }
         }
@@ -554,18 +586,23 @@ export default function App() {
             .filter((u) => u && !u.includes("instahyre.com/candidate/opportunities"))
         );
         const appliedKeys = new Set(
-          mergedApplied.map((a) => `${a.company.trim().toLowerCase()}::${a.title.trim().toLowerCase()}`)
+          mergedApplied.map((a) => companyTitleKey(a.company, a.title))
         );
 
         const action_queue = rawQueue.filter((item) => {
           if (item.done || movedIds.has(item.id)) return false;
           if (appliedUrls.has(canonicalUrl(item.url))) return false;
-          const key = `${item.company.trim().toLowerCase()}::${item.title.trim().toLowerCase()}`;
-          return !appliedKeys.has(key);
+          return !appliedKeys.has(companyTitleKey(item.company, item.title));
         });
         const mergedFollowups = [...rawFollowups];
         for (const lf of localFollowups) {
-          if (!mergedFollowups.some((f) => f.id === lf.id)) mergedFollowups.push(lf);
+          if (
+            !mergedFollowups.some(
+              (f) => f.id === lf.id || companyTitleKey(f.company, f.title) === companyTitleKey(lf.company, lf.title)
+            )
+          ) {
+            mergedFollowups.push(lf);
+          }
         }
         const followup_queue = mergedFollowups.filter((f) => !closedIds.includes(f.id));
         const applied_jobs = mergedApplied.map((job) => ({
@@ -631,7 +668,7 @@ export default function App() {
 
   const runCmd = async (command: string) => {
     if (isLocalBackend) {
-      const res = await fetch("/api/run", {
+      const res = await fetch(`${LOCAL_API_BASE}/api/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ command }),
@@ -657,7 +694,7 @@ export default function App() {
 
   const markItemDone = async (id: string) => {
     if (isLocalBackend) {
-      await fetch("/api/queue/toggle", {
+      await fetch(`${LOCAL_API_BASE}/api/queue/toggle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
@@ -712,7 +749,7 @@ export default function App() {
 
   const closeFollowUp = async (id: string) => {
     if (isLocalBackend) {
-      await fetch("/api/followup/close", {
+      await fetch(`${LOCAL_API_BASE}/api/followup/close`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
@@ -733,7 +770,7 @@ export default function App() {
 
   const markNotAccepting = async (id: string) => {
     if (isLocalBackend) {
-      await fetch("/api/queue/close", {
+      await fetch(`${LOCAL_API_BASE}/api/queue/close`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
@@ -759,7 +796,7 @@ export default function App() {
 
   const updateJobStatus = async (job: AppliedJob, status: string) => {
     if (isLocalBackend) {
-      await fetch("/api/jobs/status", {
+      await fetch(`${LOCAL_API_BASE}/api/jobs/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: job.url, title: job.title, status }),
@@ -806,7 +843,7 @@ export default function App() {
       notify("Opened Gmail Compose! Attach Abhishek_Anand_Frontend_Resume.pdf from Downloads.");
       return;
     }
-    const res = await fetch("/api/draft/create", {
+    const res = await fetch(`${LOCAL_API_BASE}/api/draft/create`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -842,7 +879,7 @@ export default function App() {
       done: false,
     };
     if (isLocalBackend) {
-      const res = await fetch("/api/queue/add", {
+      const res = await fetch(`${LOCAL_API_BASE}/api/queue/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item: newItem }),
@@ -862,7 +899,7 @@ export default function App() {
     if (!item.email) return;
     const { subject, plain, html } = buildOutreachEmail(item);
     if (isLocalBackend) {
-      const res = await fetch("/api/draft/create", {
+      const res = await fetch(`${LOCAL_API_BASE}/api/draft/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ to: item.email, subject, html_body: html }),
