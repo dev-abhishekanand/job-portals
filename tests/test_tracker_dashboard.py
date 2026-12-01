@@ -24,7 +24,8 @@ def test_dashboard_renders_pipeline_and_saved_job(tmp_path):
     assert 'name="token" value="test-session-token"' in page
     assert "Export applications CSV" in page
     assert "Run job scanner in Command Prompt" in page
-    assert "Prepare application" in page
+    assert "Applied applications (1)" in page
+    assert "No applications recorded yet" not in page
     assert "Follow-ups due / coming up" in page
     assert "Latest discovery runs" in page
 
@@ -184,3 +185,51 @@ def test_dashboard_shows_daily_priority_shortlist(tmp_path):
     assert "Today's priority shortlist" in page
     assert "Only jobs with a verified source posting date" in page
     assert "No un-applied strong or potential matches yet" in page
+
+
+def test_dashboard_defaults_to_unapplied_jobs_and_keeps_applied_jobs_separate(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job(
+        "Acme", "React Developer — Applied",
+        "https://example.com/applied",
+    )
+    tracker.add_manual_job(
+        "Beta", "Frontend Developer — Not Applied",
+        "https://example.com/not-applied",
+    )
+    tracker.update_application(
+        "https://example.com/applied", "applied",
+        applied_at="2026-12-01", follow_up_date="2026-12-08",
+        application_id="APP-123", notes="Confirmation received",
+    )
+
+    page = render_page(tracker, "token")
+
+    table_start = page.index('<div class="table-wrap">')
+    table_end = page.index("</div>", table_start)
+    active_jobs_table = page[table_start:table_end]
+
+    assert "Frontend Developer — Not Applied" in active_jobs_table
+    assert "React Developer — Applied" not in active_jobs_table
+    assert 'name="status"><option value="all">All application statuses</option><option value="not_applied" selected>Not applied</option>' in page
+    assert "Applied applications (1)" in page
+    assert "React Developer — Applied" in page
+    assert "2026-12-08" in page
+    assert "APP-123" in page
+    assert "Confirmation received" in page
+
+
+def test_dashboard_can_explicitly_show_all_application_statuses(tmp_path):
+    tracker = JobTracker(tmp_path / "tracker.db")
+    tracker.add_manual_job("Acme", "Applied React Role", "https://example.com/applied")
+    tracker.add_manual_job("Beta", "Open React Role", "https://example.com/open")
+    tracker.update_application("https://example.com/applied", "applied")
+
+    page = render_page(tracker, "token", status="all")
+
+    table_start = page.index('<div class="table-wrap">')
+    table_end = page.index("</div>", table_start)
+    active_jobs_table = page[table_start:table_end]
+    assert "Applied React Role" in active_jobs_table
+    assert "Open React Role" in active_jobs_table
+
