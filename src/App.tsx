@@ -391,23 +391,56 @@ function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
   const stackText =
     matchedSkills.length > 0 ? matchedSkills.join(", ") : "React.js, Next.js, TypeScript";
 
+  // Tailor 1-2 specific proof points directly to what the pasted JD emphasizes
+  const highlights: string[] = [];
+  if (/perf|cwv|core web vitals|lighthouse|optimi|speed|latency|bundle/i.test(text)) {
+    highlights.push("cut redundant API calls by 60% with TanStack Query caching and improved Core Web Vitals from Poor to Good");
+  }
+  if (/websocket|real[- ]?time|live|stream|dashboard|iot|chart/i.test(text)) {
+    highlights.push("built real-time WebSocket dashboards (500+ live devices) reducing load time by 32%");
+  }
+  if (/grid|table|excel|dataset|handsontable/i.test(text)) {
+    highlights.push("engineered a 10,000+ cell Excel-like React data grid with debounced state and multi-user sync");
+  }
+  if (/storybook|design system|component librar|reusable|ui librar/i.test(text)) {
+    highlights.push("created a 35+ component Storybook library adopted across 3 teams, speeding up delivery by 28%");
+  }
+  if (/next\.?js|ssr|ssg|app router|seo/i.test(text)) {
+    highlights.push("shipped production Next.js (App Router, SSR/SSG) and React 18/19 apps serving 10,000+ MAUs");
+  }
+  if (/graphql|apollo|rbac|multi[- ]?tenant/i.test(text)) {
+    highlights.push("implemented schema-first GraphQL/REST integrations and multi-tenant RBAC for 1,000+ live projects");
+  }
+  if (/test|jest|playwright|qa|ci\/cd|quality/i.test(text)) {
+    highlights.push("reduced UI defects by 20% with Jest & React Testing Library and cut PR bug rates by 40%");
+  }
+  if (highlights.length === 0) {
+    highlights.push("shipped production React.js/Next.js SaaS applications serving 10,000+ MAUs with clean, scalable architecture");
+  }
+  const tailoredProof = highlights.slice(0, 2).join(" and ");
+
+  const locMatch = text.match(/\b(remote|bengaluru|bangalore|pune|hyderabad|noida|gurgaon|gurugram|delhi\s*ncr|mumbai)\b/i);
+  const locNote = locMatch
+    ? ` and am ready for ${locMatch[1]}`
+    : "";
+
   const detailsPlain = asksDetails
-    ? `\n\nQuick Details:\n• Total Experience: 3.5+ years\n• Relevant React.js / Next.js Experience: 3.5+ years\n• Current City: Noida (Open to Remote / Bengaluru / Pune / Hyderabad / NCR)\n• Notice Period: Immediate Joiner (0 days)\n• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)`
+    ? `\n\nCandidate Details:\n• Total Experience: 3.5+ years\n• Relevant React.js / Next.js Experience: 3.5+ years\n• Current City: Noida (Open to Remote / Relocate)\n• Notice Period: Immediate Joiner (0 days)\n• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)`
     : "";
   const detailsHtml = asksDetails
-    ? `<p><strong>Quick Details:</strong><br>• Total Experience: 3.5+ years<br>• Relevant React.js / Next.js Experience: 3.5+ years<br>• Current City: Noida (Open to Remote / Bengaluru / Pune / Hyderabad / NCR)<br>• Notice Period: Immediate Joiner (0 days)<br>• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)</p>`
+    ? `<p><strong>Candidate Details:</strong><br>• Total Experience: 3.5+ years<br>• Relevant React.js / Next.js Experience: 3.5+ years<br>• Current City: Noida (Open to Remote / Relocate)<br>• Notice Period: Immediate Joiner (0 days)<br>• Current CTC: 7 LPA | Expected CTC: ~12 LPA (Negotiable)</p>`
     : "";
 
   const htmlEmail = `<p>Hi ${firstName},</p>
-<p>I saw your hiring post for <strong>${roleGuess}</strong>${company !== "your team" ? ` at ${company}` : ""}. I bring <strong>3.5+ years of production experience</strong> in ${stackText}.</p>
-<p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>${detailsHtml}
+<p>I saw your hiring post for <strong>${roleGuess}</strong>${company !== "your team" ? ` at ${company}` : ""}. With <strong>3.5+ years of production experience</strong> in ${stackText}, I recently ${tailoredProof}.</p>
+<p>I am available <strong>immediately (0 days notice)</strong>${locNote}. My resume is attached below—would love to connect and discuss how I can contribute to your team!</p>${detailsHtml}
 <p>Best regards,<br>
 <strong>Abhishek Anand</strong><br>
 +91-8839617601 | <a href="mailto:abhishek.anand.7601@gmail.com">abhishek.anand.7601@gmail.com</a><br>
 Portfolio: <a href="https://dev-abhishekanand.github.io/">https://dev-abhishekanand.github.io/</a><br>
 LinkedIn: <a href="https://www.linkedin.com/in/abhishekreactdeveloper/">https://www.linkedin.com/in/abhishekreactdeveloper/</a></p>`;
 
-  const plainEmail = `Hi ${firstName},\n\nI saw your hiring post for ${roleGuess}${company !== "your team" ? ` at ${company}` : ""}. I bring 3.5+ years of production experience in ${stackText}.\n\nI am available immediately (0 days notice). My resume is attached below. Looking forward to hearing from you!${detailsPlain}\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
+  const plainEmail = `Hi ${firstName},\n\nI saw your hiring post for ${roleGuess}${company !== "your team" ? ` at ${company}` : ""}. With 3.5+ years of production experience in ${stackText}, I recently ${tailoredProof}.\n\nI am available immediately (0 days notice)${locNote}. My resume is attached below—would love to connect and discuss how I can contribute to your team!${detailsPlain}\n\nBest regards,\nAbhishek Anand\n+91-8839617601 | abhishek.anand.7601@gmail.com\nPortfolio: https://dev-abhishekanand.github.io/\nLinkedIn: https://www.linkedin.com/in/abhishekreactdeveloper/`;
 
   const dmPitch = `Hi ${firstName === "Hiring Team" ? "there" : firstName}, saw your ${roleGuess.slice(0, 32)} post${company !== "your team" ? ` at ${company}` : ""}. 3.5+ yrs in ${stackText.slice(0, 35)} with 0-day notice. Let's connect!`.slice(0, 200);
 
