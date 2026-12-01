@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Search,
   Terminal,
+  UserPlus,
 } from "lucide-react";
 
 interface ActionItem {
@@ -65,6 +66,53 @@ const JOB_STATUSES = [
   "Rejected",
 ];
 
+const THINGS_TO_DO = [
+  {
+    id: "todo-gmail-drafts",
+    tag: "Manual • Cold Email",
+    title: "Review & Send Gmail Drafts (with Resume Attached)",
+    desc: "Open Gmail → Drafts, review the 3-paragraph HTML drafts, and hit Send (15–20/day max).",
+    url: "https://mail.google.com/mail/u/0/#drafts",
+    btnText: "Open Gmail Drafts",
+  },
+  {
+    id: "todo-referrals",
+    tag: "Manual • 5–10x Callbacks",
+    title: "Send 3–5 SDE-2 / Engineering Manager Referrals",
+    desc: "Use the 'Find Referrer' button in the Applied Jobs table below—target SDE-2s/EMs (not HR) with Job ID + 1-Page PDF.",
+    url: "https://www.linkedin.com/jobs/",
+    btnText: "Open LinkedIn Jobs",
+  },
+  {
+    id: "todo-vendor-calls",
+    tag: "Manual • Phone Screening",
+    title: "Answer Staffing & Vendor Recruiter Calls Fast",
+    desc: "Use the Call Cheat-Sheet above: 3.5+ yrs React/Next.js/TS, 0-day notice, Current 7 LPA, Expected ~12 LPA (flexible).",
+  },
+  {
+    id: "todo-linkedin-alert-toggle",
+    tag: "One-Time • LinkedIn",
+    title: "Click 'Get Job Alerts' Toggle on LinkedIn Search",
+    desc: "Open the filtered React / Next.js / Frontend Past-Week India search and toggle Job Alerts ON.",
+    url: "https://www.linkedin.com/jobs/search-results/?keywords=%22Next.js%20Developer%22%20OR%20%22Frontend%20Engineer%22%20OR%20%22React.js%20Developer%22&f_TPR=r604800",
+    btnText: "Open Search & Toggle",
+  },
+  {
+    id: "todo-github-readme",
+    tag: "Weekend • Proof of Work",
+    title: "Pin Top 3 Production Repos & Polish READMEs on GitHub",
+    desc: "Add architecture overview, tech stack, and live demo links to your top 3 React/Next.js repos.",
+    url: "https://github.com/dev-abhishekanand",
+    btnText: "Open GitHub",
+  },
+  {
+    id: "todo-machine-coding",
+    tag: "Daily • 45 Mins",
+    title: "Practice 1 No-AI Machine Coding / JS Internals Problem",
+    desc: "Check off topics in the Interview Prep Hub below to convert interview calls into offers.",
+  },
+];
+
 const DAILY_TASKS = [
   {
     id: "task-naukri-bump",
@@ -104,6 +152,41 @@ const DAILY_TASKS = [
   },
 ];
 
+const PREP_GROUPS = [
+  {
+    title: "JS & Browser Internals",
+    items: [
+      { id: "prep-js-1", label: "Event Loop, Microtasks vs Macrotasks, Call Stack" },
+      { id: "prep-js-2", label: "Closures, Lexical Scope, `this` & bind/call/apply" },
+      { id: "prep-js-3", label: "Polyfills: Promise.all, debounce, throttle, deepClone" },
+    ],
+  },
+  {
+    title: "Machine Coding (45–60m No-AI)",
+    items: [
+      { id: "prep-mc-1", label: "Paginated, Searchable & Sortable Data Table" },
+      { id: "prep-mc-2", label: "Debounced Autocomplete / Typeahead Search" },
+      { id: "prep-mc-3", label: "Nested Comments / Multi-column Kanban Board" },
+    ],
+  },
+  {
+    title: "React Architecture & Perf",
+    items: [
+      { id: "prep-ra-1", label: "React Fiber, Reconciliation & useEffect Cleanup" },
+      { id: "prep-ra-2", label: "TanStack Query Caching vs Redux Toolkit" },
+      { id: "prep-ra-3", label: "Core Web Vitals (INP, LCP), Code Splitting & Windowing" },
+    ],
+  },
+  {
+    title: "STAR Project Stories",
+    items: [
+      { id: "prep-st-1", label: "CoolAnt: RBAC & Dynamic Routing for 1,000+ Projects" },
+      { id: "prep-st-2", label: "Sparke: 500+ EV Stations WebSocket Dashboard (32% faster)" },
+      { id: "prep-st-3", label: "Plan Manager: 10,000+ Cell Grid Without Browser Freeze" },
+    ],
+  },
+];
+
 const FALLBACK_URLS: Record<string, string> = {
   open_naukri: "https://www.naukri.com/mnjuser/profile",
   open_linkedin_posts:
@@ -111,10 +194,27 @@ const FALLBACK_URLS: Record<string, string> = {
   open_linkedin_settings: "https://www.linkedin.com/jobs/application-settings/",
 };
 
+const ATS_LINKS = [
+  {
+    label: "Greenhouse (React India)",
+    url: "https://www.google.com/search?q=site:boards.greenhouse.io+%22React%22+(%22India%22+OR+%22Bengaluru%22+OR+%22Remote%22)",
+  },
+  {
+    label: "Lever (Frontend India)",
+    url: "https://www.google.com/search?q=site:jobs.lever.co+%22Frontend%22+%22React%22+(%22India%22+OR+%22Remote%22)",
+  },
+  {
+    label: "Ashby (Next.js / React)",
+    url: "https://www.google.com/search?q=site:jobs.ashbyhq.com+(%22React%22+OR+%22Next.js%22)+%22India%22",
+  },
+];
+
 const STORAGE_KEY_FOLLOWUPS = "job_dashboard_followups_v1";
 const STORAGE_KEY_CLOSED = "job_dashboard_closed_ids_v1";
 const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
 const STORAGE_KEY_STATUS = "job_dashboard_job_status_v1";
+const STORAGE_KEY_TODOS = "job_dashboard_todos_v1";
+const STORAGE_KEY_PREP = "job_dashboard_prep_v1";
 
 const isGmailItem = (item: ActionItem) =>
   item.portal.toLowerCase().includes("gmail") || item.id.startsWith("gmail-");
@@ -131,6 +231,14 @@ const buildFollowUpPitch = (item: ActionItem) => {
     : "there";
   return `Hi ${firstName}, following up on my application for ${item.title}. I have 3.5+ yrs in React/Next.js/TypeScript and 0-day notice. Happy to share my resume again!`;
 };
+
+const buildReferralUrl = (company: string) =>
+  `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+    `${company} Frontend Engineering Manager OR SDE-2`
+  )}`;
+
+const buildReferralPitch = (job: AppliedJob) =>
+  `Hi, I noticed an opening for ${job.title} at ${job.company}. I have 3.5+ yrs in React.js, Next.js & TypeScript (0-day notice). Would you be open to referring me?`;
 
 export default function App() {
   const [state, setState] = useState<DashboardState>({
@@ -150,6 +258,12 @@ export default function App() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_ROUTINE) || "{}");
     return saved.date === today ? saved.ids || [] : [];
   });
+  const [todosDone, setTodosDone] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem(STORAGE_KEY_TODOS) || "[]")
+  );
+  const [prepDone, setPrepDone] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem(STORAGE_KEY_PREP) || "[]")
+  );
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -233,6 +347,18 @@ export default function App() {
     setRoutineDone([]);
     localStorage.setItem(STORAGE_KEY_ROUTINE, JSON.stringify({ date: today, ids: [] }));
     notify("Daily checklist reset for today!");
+  };
+
+  const toggleTodo = (id: string) => {
+    const next = todosDone.includes(id) ? todosDone.filter((x) => x !== id) : [...todosDone, id];
+    setTodosDone(next);
+    localStorage.setItem(STORAGE_KEY_TODOS, JSON.stringify(next));
+  };
+
+  const togglePrep = (id: string) => {
+    const next = prepDone.includes(id) ? prepDone.filter((x) => x !== id) : [...prepDone, id];
+    setPrepDone(next);
+    localStorage.setItem(STORAGE_KEY_PREP, JSON.stringify(next));
   };
 
   const copyText = async (text: string) => {
@@ -487,7 +613,62 @@ export default function App() {
         <button className="btn-purple" onClick={() => runCmd("git_sync")}>
           <GitBranch size={14} /> Sync &amp; Push to GitHub (CMD)
         </button>
+        {ATS_LINKS.map((ats) => (
+          <a key={ats.label} className="btn btn-ghost" href={ats.url} target="_blank" rel="noreferrer">
+            <ExternalLink size={13} /> {ats.label}
+          </a>
+        ))}
       </div>
+
+      <section>
+        <div className="section-head">
+          <h2>Things to Do (Manual Actions That Cannot Be Automated)</h2>
+          <div className="sub">
+            {todosDone.length} / {THINGS_TO_DO.length} completed
+          </div>
+        </div>
+        <div className="cheat-sheet">
+          <div>
+            <strong>Recruiter Call Cheat-Sheet:</strong> 3.5+ yrs React.js, Next.js, TypeScript &bull;{" "}
+            <strong>0 Days Notice (Immediate Joiner)</strong> &bull; Current: <strong>7 LPA</strong> &bull;
+            Expected: <strong>~12 LPA (Negotiable)</strong>
+          </div>
+          <button
+            className="btn-ghost"
+            onClick={() =>
+              copyText(
+                "3.5+ yrs in React.js, Next.js, TypeScript | Immediate Joiner (0 days notice) | Current: 7 LPA | Expected: ~12 LPA (Negotiable)"
+              )
+            }
+          >
+            <Copy size={13} /> Copy Pitch
+          </button>
+        </div>
+        <div className="grid">
+          {THINGS_TO_DO.map((t) => {
+            const done = todosDone.includes(t.id);
+            return (
+              <div key={t.id} className={`card ${done ? "done" : ""}`}>
+                <div>
+                  <span className="badge badge-due">{t.tag}</span>
+                  <div className="card-title">{t.title}</div>
+                  <div className="card-meta">{t.desc}</div>
+                </div>
+                <div className="actions">
+                  {t.url && (
+                    <a className="btn btn-primary" href={t.url} target="_blank" rel="noreferrer">
+                      <ExternalLink size={13} /> {t.btnText}
+                    </a>
+                  )}
+                  <button className="btn-green" onClick={() => toggleTodo(t.id)}>
+                    <CheckCircle2 size={13} /> {done ? "Undo" : "Mark Done"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <section>
         <div className="section-head">
@@ -618,6 +799,33 @@ export default function App() {
       </section>
 
       <section>
+        <div className="section-head">
+          <h2>Interview Prep Hub ({prepDone.length} / 12)</h2>
+          <div className="sub">3–4 YOE Indian Frontend Rounds (JS Internals + Machine Coding + Architecture)</div>
+        </div>
+        <div className="prep-grid">
+          {PREP_GROUPS.map((grp) => (
+            <div key={grp.title} className="prep-card">
+              <h3>{grp.title}</h3>
+              {grp.items.map((item) => {
+                const done = prepDone.includes(item.id);
+                return (
+                  <label key={item.id} className={`prep-item ${done ? "done" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={done}
+                      onChange={() => togglePrep(item.id)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
         <h2>7-Day Niche LinkedIn Posts Queue</h2>
         <div className="grid">
           {state.posts_queue.map((p) => (
@@ -679,7 +887,7 @@ export default function App() {
               <th>Company</th>
               <th>Location</th>
               <th>Status</th>
-              <th>Date</th>
+              <th>Referral</th>
               <th>Link</th>
             </tr>
           </thead>
@@ -703,7 +911,26 @@ export default function App() {
                     ))}
                   </select>
                 </td>
-                <td>{j.date || "-"}</td>
+                <td>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <a
+                      className="btn btn-ghost"
+                      style={{ padding: "3px 7px", fontSize: "0.74rem" }}
+                      href={buildReferralUrl(j.company)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <UserPlus size={12} /> Find
+                    </a>
+                    <button
+                      className="btn-ghost"
+                      style={{ padding: "3px 7px", fontSize: "0.74rem" }}
+                      onClick={() => copyText(buildReferralPitch(j))}
+                    >
+                      <Copy size={12} />
+                    </button>
+                  </div>
+                </td>
                 <td>
                   <a href={j.url} target="_blank" rel="noreferrer">
                     Open
