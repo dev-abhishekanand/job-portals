@@ -941,24 +941,33 @@ export default function App() {
             <Copy size={13} /> Copy Pitch
           </button>
         </div>
-        <div className="grid">
+        <div className="vertical-list">
           {THINGS_TO_DO.map((t) => {
             const done = todosDone.includes(t.id);
             return (
-              <div key={t.id} className={`card ${done ? "done" : ""}`}>
-                <div>
-                  <span className="badge badge-due">{t.tag}</span>
-                  <div className="card-title">{t.title}</div>
-                  <div className="card-meta">{t.desc}</div>
-                </div>
-                <div className="actions">
+              <div key={t.id} className={`row-item ${done ? "done" : ""}`}>
+                <label className="row-left" style={{ cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={done}
+                    onChange={() => toggleTodo(t.id)}
+                  />
+                  <span className="badge badge-due" style={{ marginBottom: 0 }}>
+                    {t.tag}
+                  </span>
+                  <div className="row-text">
+                    <span className="row-title">{t.title}</span>
+                    <span className="row-desc">— {t.desc}</span>
+                  </div>
+                </label>
+                <div className="row-actions">
                   {t.url && (
                     <a className="btn btn-primary" href={t.url} target="_blank" rel="noreferrer">
                       <ExternalLink size={13} /> {t.btnText}
                     </a>
                   )}
                   <button className="btn-green" onClick={() => toggleTodo(t.id)}>
-                    <CheckCircle2 size={13} /> {done ? "Undo" : "Mark Done"}
+                    <CheckCircle2 size={13} /> {done ? "Undo" : "Done"}
                   </button>
                 </div>
               </div>
@@ -974,20 +983,24 @@ export default function App() {
             <RotateCcw size={13} /> Reset Today
           </button>
         </div>
-        <div className="routine-list">
+        <div className="vertical-list">
           {DAILY_TASKS.map((t) => {
             const checked = routineDone.includes(t.id);
             return (
-              <label key={t.id} className={`routine-item ${checked ? "checked" : ""}`}>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleRoutine(t.id)}
-                />
-                <div>
-                  <div className="routine-time">{t.time}</div>
-                  <div className="card-title">{t.title}</div>
-                  <div className="card-meta">{t.desc}</div>
+              <label key={t.id} className={`row-item ${checked ? "done" : ""}`} style={{ cursor: "pointer" }}>
+                <div className="row-left">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleRoutine(t.id)}
+                  />
+                  <span className="routine-time" style={{ minWidth: 165 }}>
+                    {t.time}
+                  </span>
+                  <div className="row-text">
+                    <span className="row-title">{t.title}</span>
+                    <span className="row-desc">— {t.desc}</span>
+                  </div>
                 </div>
               </label>
             );
