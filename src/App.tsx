@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
+  BarChart3,
+  BookOpen,
+  Briefcase,
   CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
   GitBranch,
   Inbox,
+  LayoutDashboard,
   Mail,
   RefreshCw,
   RotateCcw,
@@ -56,6 +60,8 @@ interface DashboardState {
   updated_at: string;
 }
 
+type NavTab = "overview" | "queues" | "followups" | "applied" | "prep";
+
 const JOB_STATUSES = [
   "Submitted",
   "HR Call",
@@ -69,102 +75,94 @@ const JOB_STATUSES = [
 const THINGS_TO_DO = [
   {
     id: "todo-gmail-drafts",
-    tag: "Manual • Cold Email",
-    title: "Review & Send Gmail Drafts (with Resume Attached)",
-    desc: "Open Gmail → Drafts, review the 3-paragraph HTML drafts, and hit Send (15–20/day max).",
+    tag: "Cold Email",
+    title: "Review & Send Gmail Drafts (with Resume)",
+    desc: "Open Gmail Drafts, review the 3-paragraph HTML emails, and hit Send (15–20/day).",
     url: "https://mail.google.com/mail/u/0/#drafts",
-    btnText: "Open Gmail Drafts",
+    btnText: "Open Drafts",
   },
   {
     id: "todo-referrals",
-    tag: "Manual • 5–10x Callbacks",
-    title: "Send 3–5 SDE-2 / Engineering Manager Referrals",
-    desc: "Use the 'Find Referrer' button in the Applied Jobs table below—target SDE-2s/EMs (not HR) with Job ID + 1-Page PDF.",
+    tag: "Referrals",
+    title: "Send 3–5 SDE-2 / EM Referrals",
+    desc: "Use 'Find' in Applied & ROI tab to message SDE-2s/EMs with Job ID + 1-Page PDF.",
     url: "https://www.linkedin.com/jobs/",
-    btnText: "Open LinkedIn Jobs",
+    btnText: "LinkedIn",
   },
   {
     id: "todo-vendor-calls",
-    tag: "Manual • Phone Screening",
-    title: "Answer Staffing & Vendor Recruiter Calls Fast",
-    desc: "Use the Call Cheat-Sheet above: 3.5+ yrs React/Next.js/TS, 0-day notice, Current 7 LPA, Expected ~12 LPA (flexible).",
+    tag: "Phone",
+    title: "Answer Staffing & Vendor Calls Fast",
+    desc: "Pitch: 3.5+ yrs React/Next.js/TS, 0-day notice, 7 LPA current, ~12 LPA negotiable.",
   },
   {
     id: "todo-linkedin-alert-toggle",
-    tag: "One-Time • LinkedIn",
-    title: "Click 'Get Job Alerts' Toggle on LinkedIn Search",
-    desc: "Open the filtered React / Next.js / Frontend Past-Week India search and toggle Job Alerts ON.",
+    tag: "One-Time",
+    title: "Enable 'Get Job Alerts' Toggle on LinkedIn",
+    desc: "Turn on alerts for React / Next.js / Frontend Past-Week India search.",
     url: "https://www.linkedin.com/jobs/search-results/?keywords=%22Next.js%20Developer%22%20OR%20%22Frontend%20Engineer%22%20OR%20%22React.js%20Developer%22&f_TPR=r604800",
-    btnText: "Open Search & Toggle",
-  },
-  {
-    id: "todo-github-readme",
-    tag: "Weekend • Proof of Work",
-    title: "Pin Top 3 Production Repos & Polish READMEs on GitHub",
-    desc: "Add architecture overview, tech stack, and live demo links to your top 3 React/Next.js repos.",
-    url: "https://github.com/dev-abhishekanand",
-    btnText: "Open GitHub",
+    btnText: "Open Search",
   },
   {
     id: "todo-github-profile",
-    tag: "One-Time • 10-Sec Closer",
-    title: "Add Bio, Portfolio & Location on GitHub Profile",
-    desc: "Paste Bio: 'Frontend Engineer | React.js, Next.js, TypeScript | 3.5+ Yrs | Immediate Joiner' + Portfolio URL + Pin top 3 repos.",
-    url: "https://github.com/settings/profile",
-    btnText: "Open GitHub Settings",
+    tag: "10-Sec Closer",
+    title: "Confirm GitHub Bio, Portfolio & Pins",
+    desc: "Keep top 3–4 engineering repos pinned with live links & descriptions.",
+    url: "https://github.com/dev-abhishekanand",
+    btnText: "GitHub",
   },
   {
     id: "todo-micro-audit",
-    tag: "Weekly • 30%+ Reply Rate",
-    title: "Send 5 Dream-Startup 'Micro-Audit' Cold Emails",
-    desc: "Pick 5 target startups/week, spot 1 UI/CWV/UX improvement on their app, and include it in your 3-paragraph email.",
+    tag: "Weekly",
+    title: "Send 5 Dream-Startup 'Micro-Audit' Emails",
+    desc: "Spot 1 UI/CWV fix on a target startup's app and include it in your 3-paragraph email.",
     url: "https://wellfound.com/jobs",
-    btnText: "Browse Startups",
+    btnText: "Wellfound",
   },
   {
     id: "todo-machine-coding",
-    tag: "Daily • 45 Mins",
-    title: "Practice 1 No-AI Machine Coding / JS Internals Problem",
-    desc: "Check off topics in the Interview Prep Hub below to convert interview calls into offers.",
+    tag: "Daily 45m",
+    title: "Practice 1 No-AI Machine Coding Problem",
+    desc: "Track progress in the Content & Prep tab.",
   },
 ];
 
 const DAILY_TASKS = [
   {
     id: "task-naukri-bump",
-    time: "8:00 AM • Morning Peak",
+    time: "8:00 AM • Morning",
     title: "Bump Naukri Profile & Apply (5–10 jobs)",
-    desc: "Save headline on Naukri so you rank #1 in recruiter searches, then apply to 24h–7d React roles.",
+    desc: "Save headline on Naukri so you rank #1 in recruiter searches.",
   },
   {
     id: "task-instahyre-hirist",
-    time: "8:30 AM • Morning Peak",
+    time: "8:30 AM • Morning",
     title: "Run Instahyre & Hirist 1-Click Apply",
-    desc: "Apply to fresh matching React.js / Next.js / Frontend roles (highest callback rate in India).",
+    desc: "Apply to fresh matching React.js / Next.js / Frontend roles.",
   },
   {
     id: "task-linkedin-apply",
-    time: "9:00 AM • Morning Peak",
-    title: "LinkedIn Easy Apply (10–15/day max, Past Week)",
-    desc: "Keep daily volume safe to avoid account restrictions; skip unverified custom questions.",
+    time: "9:00 AM • Morning",
+    title: "LinkedIn Easy Apply (10–15/day max)",
+    desc: "Filter Past Week; skip unverified custom questions.",
   },
   {
     id: "task-outreach",
-    time: "2:00 PM • Midday Window",
-    title: "Send 5–15 Direct Outreach DMs / Emails",
-    desc: "Use the ≤200-char pitches below for Hiring Now / Immediate Joiner posts on LinkedIn.",
+    time: "2:00 PM • Midday",
+    title: "Send Direct Outreach & Cold Emails",
+    desc: "Use ≤200-char LinkedIn notes & Gmail Drafts with resume.",
   },
   {
     id: "task-gmail-wellfound",
-    time: "2:15 PM • Midday Window",
-    title: "Review Gmail Job Section + Wellfound & Cutshort",
-    desc: "Check 8AM/2PM/8PM Gmail-synced alerts, click Open & Apply, and paste tailored cover notes.",
+    time: "2:15 PM • Midday",
+    title: "Clear Gmail Job Section & Startup Queue",
+    desc: "Review 8AM/2PM/8PM Gmail alerts + Wellfound/Cutshort.",
   },
   {
     id: "task-post-sync",
-    time: "8:00 PM • Evening Routine",
-    title: "5-Comment Loop + Niche Post & Sync to GitHub",
-    desc: "Leave 5 thoughtful comments on Indian EM/Founder posts, publish today's React/Next.js post, and click Sync & Push.",
+    time: "8:00 PM • Evening",
+    title: "5-Comment Loop + Niche Post & GitHub Sync",
+    desc: "Comment on 5 EM/Founder posts, post today's insight, sync.",
   },
 ];
 
@@ -212,35 +210,23 @@ const FALLBACK_URLS: Record<string, string> = {
 
 const ATS_LINKS = [
   {
-    label: "Greenhouse (React India)",
+    label: "Greenhouse (India)",
     url: "https://www.google.com/search?q=site:boards.greenhouse.io+%22React%22+(%22India%22+OR+%22Bengaluru%22+OR+%22Remote%22)",
   },
   {
-    label: "Lever (Frontend India)",
+    label: "Lever (India)",
     url: "https://www.google.com/search?q=site:jobs.lever.co+%22Frontend%22+%22React%22+(%22India%22+OR+%22Remote%22)",
   },
   {
-    label: "Ashby (Next.js / React)",
+    label: "Ashby (React)",
     url: "https://www.google.com/search?q=site:jobs.ashbyhq.com+(%22React%22+OR+%22Next.js%22)+%22India%22",
   },
+  { label: "YC Startups", url: "https://www.workatastartup.com/jobs?query=React" },
+  { label: "Himalayas", url: "https://himalayas.app/jobs/react" },
+  { label: "RemoteOK", url: "https://remoteok.com/remote-react-jobs" },
+  { label: "Arc.dev", url: "https://arc.dev/remote-jobs/reactjs" },
   {
-    label: "YC Work at a Startup",
-    url: "https://www.workatastartup.com/jobs?query=React",
-  },
-  {
-    label: "Himalayas (Remote React)",
-    url: "https://himalayas.app/jobs/react",
-  },
-  {
-    label: "RemoteOK (React)",
-    url: "https://remoteok.com/remote-react-jobs",
-  },
-  {
-    label: "Arc.dev (Remote)",
-    url: "https://arc.dev/remote-jobs/reactjs",
-  },
-  {
-    label: "5-Comment Loop (EMs)",
+    label: "5-Comment Loop",
     url: "https://www.linkedin.com/search/results/content/?keywords=%22Frontend%22%20OR%20%22React%22%20%22hiring%22&datePosted=%22past-24h%22",
   },
 ];
@@ -331,7 +317,8 @@ function analyzeHiringPost(raw: string, existingUrls: Set<string>) {
   const primaryEmail = emailMatches[0] || "";
   const isDuplicate = primaryUrl ? existingUrls.has(canonicalUrl(primaryUrl)) : false;
 
-  const stackText = matchedSkills.length > 0 ? matchedSkills.join(", ") : "React.js, Next.js, TypeScript";
+  const stackText =
+    matchedSkills.length > 0 ? matchedSkills.join(", ") : "React.js, Next.js, TypeScript";
   const htmlEmail = `<p>Hi Hiring Team,</p>
 <p>I saw your hiring post for <strong>${roleGuess}</strong>. I bring <strong>3.5+ years of production experience</strong> in ${stackText}.</p>
 <p>I am available <strong>immediately (0 days notice)</strong>. My resume is attached below. Looking forward to hearing from you!</p>
@@ -369,8 +356,9 @@ export default function App() {
     posts_queue: [],
     updated_at: "Loading...",
   });
+  const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const [queueFilter, setQueueFilter] = useState<"gmail" | "outreach" | "apply">("gmail");
   const [isLocalBackend, setIsLocalBackend] = useState(false);
-  const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply" | "gmail">("all");
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
   const [pasteText, setPasteText] = useState("");
@@ -428,7 +416,9 @@ export default function App() {
           ...closedIds,
         ]);
         const appliedUrls = new Set(
-          rawApplied.map((a) => canonicalUrl(a.url)).filter((u) => u && !u.includes("instahyre.com/candidate/opportunities"))
+          rawApplied
+            .map((a) => canonicalUrl(a.url))
+            .filter((u) => u && !u.includes("instahyre.com/candidate/opportunities"))
         );
         const appliedKeys = new Set(
           rawApplied.map((a) => `${a.company.trim().toLowerCase()}::${a.title.trim().toLowerCase()}`)
@@ -455,10 +445,10 @@ export default function App() {
           action_queue,
           followup_queue,
           posts_queue,
-          updated_at: "GitHub Pages (Static + LocalStorage)",
+          updated_at: "GitHub Pages",
         });
       } catch {
-        setState((prev) => ({ ...prev, updated_at: "Offline / Data unavailable" }));
+        setState((prev) => ({ ...prev, updated_at: "Offline" }));
       }
     }
   };
@@ -480,7 +470,7 @@ export default function App() {
     const today = new Date().toISOString().slice(0, 10);
     setRoutineDone([]);
     localStorage.setItem(STORAGE_KEY_ROUTINE, JSON.stringify({ date: today, ids: [] }));
-    notify("Daily checklist reset for today!");
+    notify("Daily checklist reset!");
   };
 
   const toggleTodo = (id: string) => {
@@ -517,12 +507,12 @@ export default function App() {
       return;
     }
 
-    notify("Run start_dashboard.bat (or run_gmail_sync.bat) locally for CMD commands.");
+    notify("Run start_dashboard.bat locally for CMD commands.");
   };
 
   const handleHiringPostsClick = () => {
+    setActiveTab("queues");
     setQueueFilter("outreach");
-    document.getElementById("outreach-section")?.scrollIntoView({ behavior: "smooth" });
     runCmd("open_linkedin_posts");
   };
 
@@ -533,7 +523,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      notify("Moved to Follow-Up Section (+3 days)");
+      notify("Moved to Follow-Ups (+3 days)");
       loadState();
       return;
     }
@@ -557,7 +547,7 @@ export default function App() {
       action_queue: prev.action_queue.filter((i) => i.id !== id),
       followup_queue: [...prev.followup_queue, moved],
     }));
-    notify("Moved to Follow-Up Section (+3 days)");
+    notify("Moved to Follow-Ups (+3 days)");
   };
 
   const closeFollowUp = async (id: string) => {
@@ -640,7 +630,11 @@ export default function App() {
       }),
     });
     const data = await res.json();
-    notify(data.ok ? `Gmail Draft created for ${analyzed.primaryEmail} (Resume attached)!` : `Error: ${data.output}`);
+    notify(
+      data.ok
+        ? `Gmail Draft created for ${analyzed.primaryEmail} (Resume attached)!`
+        : `Error: ${data.output}`
+    );
   };
 
   const handleAddAnalyzedToQueue = async () => {
@@ -679,16 +673,14 @@ export default function App() {
   );
   const scheduledFollowupsCount = state.followup_queue.length - dueFollowups.length;
   const visibleFollowups = showScheduledFollowups ? state.followup_queue : dueFollowups;
-  const gmailItems = state.action_queue.filter(isGmailItem);
-  const nonGmailItems = state.action_queue.filter((i) => !isGmailItem(i));
-  const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
 
-  const filteredQueue = state.action_queue.filter((item) => {
-    if (queueFilter === "gmail") return isGmailItem(item);
-    if (queueFilter === "outreach") return item.type === "outreach";
-    if (queueFilter === "apply") return item.type === "apply" && !isGmailItem(item);
-    return !isGmailItem(item);
-  });
+  const gmailItems = state.action_queue.filter(isGmailItem);
+  const outreachItems = state.action_queue.filter((i) => i.type === "outreach");
+  const portalItems = state.action_queue.filter((i) => i.type === "apply" && !isGmailItem(i));
+  const activeQueueItems =
+    queueFilter === "gmail" ? gmailItems : queueFilter === "outreach" ? outreachItems : portalItems;
+
+  const publishedPosts = state.posts_queue.filter((p) => p.status === "published").length;
 
   const portals = ["All", ...Array.from(new Set(state.applied_jobs.map((j) => j.portal)))];
   const channelRoi = Array.from(new Set(state.applied_jobs.map((j) => j.portal))).map((portal) => {
@@ -724,7 +716,7 @@ export default function App() {
             {item.company}
             {item.location ? ` • ${item.location}` : ""}
           </div>
-          <a className="card-link" href={item.url} target="_blank" rel="noreferrer">
+          <a className="card-link" href={item.url} target="_blank" rel="noreferrer" title={item.url}>
             {item.url}
           </a>
         </div>
@@ -733,7 +725,7 @@ export default function App() {
             <div className="pitch-box">{item.pitch}</div>
             {item.type === "outreach" && (
               <div className={`char-count ${isOverLimit ? "over" : ""}`}>
-                {pitchLen} / 200 chars (LinkedIn connection note limit)
+                {pitchLen} / 200 chars (LinkedIn note limit)
               </div>
             )}
           </div>
@@ -744,7 +736,7 @@ export default function App() {
           </a>
           {item.pitch && (
             <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
-              <Copy size={13} /> Copy Pitch
+              <Copy size={13} /> Copy
             </button>
           )}
           {item.email && (
@@ -762,530 +754,642 @@ export default function App() {
             </a>
           )}
           <button className="btn-green" onClick={() => markItemDone(item.id)}>
-            <CheckCircle2 size={13} /> Mark Done
+            <CheckCircle2 size={13} /> Done
           </button>
         </div>
       </div>
     );
   };
 
+  const TAB_TITLES: Record<NavTab, { title: string; sub: string }> = {
+    overview: {
+      title: "Overview & Daily Execution",
+      sub: "Quick Paste analyzer, manual Things to Do, and your daily routine",
+    },
+    queues: {
+      title: "Job Queues & Outreach",
+      sub: "Gmail Job Alerts, LinkedIn Direct Outreach, Startup Portals & Direct ATS links",
+    },
+    followups: {
+      title: "Follow-Up Tracker",
+      sub: "Only items due today (+3 days) appear by default",
+    },
+    applied: {
+      title: "Applied Jobs & Channel ROI",
+      sub: "Track HR calls, find SDE-2/EM referrers, and measure portal conversion",
+    },
+    prep: {
+      title: "Content & Interview Prep",
+      sub: "7-day niche LinkedIn posts and 3–4 YOE Indian Frontend prep checklist",
+    },
+  };
+
   return (
-    <div className="container">
-      <header>
+    <div className="app-shell">
+      <aside className="sidebar">
         <div>
-          <h1>One-Click Daily Action Dashboard</h1>
-          <div className="sub">
-            Abhishek Anand &bull; React.js / Next.js / TypeScript &bull; Immediate Joiner (0 Days Notice)
-          </div>
-        </div>
-        <div className="sub">
-          {isLocalBackend ? `Local Mode • Synced: ${state.updated_at}` : state.updated_at}
-        </div>
-      </header>
-
-      <div className="stats">
-        <div className="stat">
-          <div className="stat-val">{state.applied_jobs.length}</div>
-          <div className="stat-lbl">Jobs Applied</div>
-        </div>
-        <div className="stat">
-          <div className="stat-val">{gmailItems.length}</div>
-          <div className="stat-lbl">Gmail Job Section Pending</div>
-        </div>
-        <div className="stat">
-          <div className="stat-val">{state.action_queue.length}</div>
-          <div className="stat-lbl">Total Pending Actions</div>
-        </div>
-        <div className="stat">
-          <div className="stat-val">{state.followup_queue.length}</div>
-          <div className="stat-lbl">Follow-Ups Tracked</div>
-        </div>
-        <div className="stat">
-          <div className="stat-val">
-            {routineDone.length} / {DAILY_TASKS.length}
-          </div>
-          <div className="stat-lbl">Today&apos;s Routine Done</div>
-        </div>
-        <div className="stat">
-          <div className="stat-val">
-            {publishedPosts} / {state.posts_queue.length}
-          </div>
-          <div className="stat-lbl">Posts Published / 7</div>
-        </div>
-      </div>
-
-      <div className="toolbar">
-        <button className="btn-primary" onClick={() => runCmd("open_naukri")}>
-          <RefreshCw size={14} /> 1-Click Naukri Bump
-        </button>
-        <button className="btn-primary" onClick={handleHiringPostsClick}>
-          <Search size={14} /> LinkedIn Hiring Posts
-        </button>
-        <button className="btn-amber" onClick={() => runCmd("gmail_sync")}>
-          <Inbox size={14} /> Run Gmail Sync Now (CMD)
-        </button>
-        <button className="btn-ghost" onClick={() => runCmd("open_linkedin_settings")}>
-          <Terminal size={14} /> LinkedIn Resume Settings
-        </button>
-        <button className="btn-purple" onClick={() => runCmd("git_sync")}>
-          <GitBranch size={14} /> Sync &amp; Push to GitHub (CMD)
-        </button>
-        {ATS_LINKS.map((ats) => (
-          <a key={ats.label} className="btn btn-ghost" href={ats.url} target="_blank" rel="noreferrer">
-            <ExternalLink size={13} /> {ats.label}
-          </a>
-        ))}
-      </div>
-
-      <section>
-        <div className="section-head">
-          <h2>Quick Paste &amp; Auto-Analyze Hiring Post</h2>
-          {pasteText && (
-            <button className="btn-ghost" onClick={() => setPasteText("")}>
-              Clear
-            </button>
-          )}
-        </div>
-        <div className="paste-box">
-          <textarea
-            className="paste-textarea"
-            placeholder="Paste any LinkedIn hiring post, WhatsApp/Telegram forward, company career link, or JD here—auto-analyzes skills, emails & apply links instantly..."
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
-          />
-          {analyzed && (
-            <div className="analysis-card">
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                <span className="badge">
-                  {analyzed.matchedSkills.length >= 2 ? "Strong Fit" : "Review Fit"} ({analyzed.matchedSkills.length} skills)
-                </span>
-                {analyzed.highExpWarning && (
-                  <span className="badge badge-due">Warning: Asks {analyzed.minExp}+ yrs</span>
-                )}
-                {analyzed.isDuplicate && (
-                  <span className="badge badge-due">Already in Applied / Queue</span>
-                )}
-                <strong>{analyzed.roleGuess}</strong>
-              </div>
-              {analyzed.matchedSkills.length > 0 && (
-                <div className="skill-pills">
-                  {analyzed.matchedSkills.map((s) => (
-                    <span key={s} className="skill-pill">
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="card-meta">
-                {analyzed.primaryEmail ? `Email: ${analyzed.emails.join(", ")}` : "No email detected"} &bull;{" "}
-                {analyzed.primaryUrl ? `Link: ${analyzed.primaryUrl}` : "No apply link detected"}
-              </div>
-              <div className="actions">
-                {analyzed.primaryUrl && (
-                  <a className="btn btn-primary" href={analyzed.primaryUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink size={13} /> Open &amp; Apply
-                  </a>
-                )}
-                {analyzed.primaryEmail && (
-                  <>
-                    <button className="btn-amber" onClick={handleCreateGmailDraft}>
-                      <Mail size={13} /> {isLocalBackend ? "Create Gmail Draft (with Resume)" : "Open Gmail Compose"}
-                    </button>
-                    <a
-                      className="btn btn-ghost"
-                      href={buildGmailComposeUrl(
-                        analyzed.primaryEmail,
-                        `Application for ${analyzed.roleGuess} | Immediate Joiner (3.5+ Yrs React/Next.js)`,
-                        analyzed.plainEmail
-                      )}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Mail size={13} /> Gmail Web
-                    </a>
-                    <button className="btn-ghost" onClick={() => copyText(analyzed.plainEmail)}>
-                      <Copy size={13} /> Copy Email
-                    </button>
-                  </>
-                )}
-                <button className="btn-green" onClick={handleAddAnalyzedToQueue}>
-                  <CheckCircle2 size={13} /> Add to Queue
-                </button>
-              </div>
+          <div className="brand">
+            <div className="brand-title">
+              <span className="brand-dot" />
+              <span>CareerOS</span>
             </div>
-          )}
-        </div>
-      </section>
-
-      <section>
-        <div className="section-head">
-          <h2>Things to Do (Manual Actions That Cannot Be Automated)</h2>
-          <div className="sub">
-            {todosDone.length} / {THINGS_TO_DO.length} completed
+            <div className="brand-sub">Abhishek Anand &bull; 0 Days Notice</div>
           </div>
-        </div>
-        <div className="cheat-sheet">
-          <div>
-            <strong>Recruiter Call Cheat-Sheet:</strong> 3.5+ yrs React.js, Next.js, TypeScript &bull;{" "}
-            <strong>0 Days Notice (Immediate Joiner)</strong> &bull; Current: <strong>7 LPA</strong> &bull;
-            Expected: <strong>~12 LPA (Negotiable)</strong>
-          </div>
-          <button
-            className="btn-ghost"
-            onClick={() =>
-              copyText(
-                "3.5+ yrs in React.js, Next.js, TypeScript | Immediate Joiner (0 days notice) | Current: 7 LPA | Expected: ~12 LPA (Negotiable)"
-              )
-            }
-          >
-            <Copy size={13} /> Copy Pitch
-          </button>
-        </div>
-        <div className="vertical-list">
-          {THINGS_TO_DO.map((t) => {
-            const done = todosDone.includes(t.id);
-            return (
-              <div key={t.id} className={`row-item ${done ? "done" : ""}`}>
-                <label className="row-left" style={{ cursor: "pointer" }}>
-                  <input
-                    type="checkbox"
-                    checked={done}
-                    onChange={() => toggleTodo(t.id)}
-                  />
-                  <span className="badge badge-due" style={{ marginBottom: 0 }}>
-                    {t.tag}
-                  </span>
-                  <div className="row-text">
-                    <span className="row-title">{t.title}</span>
-                    <span className="row-desc">— {t.desc}</span>
-                  </div>
-                </label>
-                <div className="row-actions">
-                  {t.url && (
-                    <a className="btn btn-primary" href={t.url} target="_blank" rel="noreferrer">
-                      <ExternalLink size={13} /> {t.btnText}
-                    </a>
-                  )}
-                  <button className="btn-green" onClick={() => toggleTodo(t.id)}>
-                    <CheckCircle2 size={13} /> {done ? "Undo" : "Done"}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
-      <section>
-        <div className="section-head">
-          <h2>Day-to-Day Tasks (Daily Routine)</h2>
-          <button className="btn-ghost" onClick={resetRoutine}>
-            <RotateCcw size={13} /> Reset Today
-          </button>
-        </div>
-        <div className="vertical-list">
-          {DAILY_TASKS.map((t) => {
-            const checked = routineDone.includes(t.id);
-            return (
-              <label key={t.id} className={`row-item ${checked ? "done" : ""}`} style={{ cursor: "pointer" }}>
-                <div className="row-left">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleRoutine(t.id)}
-                  />
-                  <span className="routine-time" style={{ minWidth: 165 }}>
-                    {t.time}
-                  </span>
-                  <div className="row-text">
-                    <span className="row-title">{t.title}</span>
-                    <span className="row-desc">— {t.desc}</span>
-                  </div>
-                </div>
-              </label>
-            );
-          })}
-        </div>
-      </section>
-
-      <section>
-        <div className="section-head">
-          <h2>
-            Follow-Up Section ({dueFollowups.length} due today
-            {scheduledFollowupsCount > 0 ? ` • ${scheduledFollowupsCount} scheduled` : ""})
-          </h2>
-          {scheduledFollowupsCount > 0 && (
+          <nav className="nav-list">
             <button
-              className="btn-ghost"
-              onClick={() => setShowScheduledFollowups((v) => !v)}
+              className={`nav-btn ${activeTab === "overview" ? "active" : ""}`}
+              onClick={() => setActiveTab("overview")}
             >
-              {showScheduledFollowups ? "Show Due Only" : `Show Scheduled (${scheduledFollowupsCount})`}
+              <span className="nav-btn-left">
+                <LayoutDashboard size={16} /> Overview
+              </span>
+              <span className="nav-count">
+                {routineDone.length}/{DAILY_TASKS.length}
+              </span>
             </button>
-          )}
+
+            <button
+              className={`nav-btn ${activeTab === "queues" ? "active" : ""}`}
+              onClick={() => setActiveTab("queues")}
+            >
+              <span className="nav-btn-left">
+                <Briefcase size={16} /> Job Queues
+              </span>
+              <span className="nav-count">{state.action_queue.length}</span>
+            </button>
+
+            <button
+              className={`nav-btn ${activeTab === "followups" ? "active" : ""}`}
+              onClick={() => setActiveTab("followups")}
+            >
+              <span className="nav-btn-left">
+                <Clock size={16} /> Follow-Ups
+              </span>
+              <span className="nav-count">{dueFollowups.length}</span>
+            </button>
+
+            <button
+              className={`nav-btn ${activeTab === "applied" ? "active" : ""}`}
+              onClick={() => setActiveTab("applied")}
+            >
+              <span className="nav-btn-left">
+                <BarChart3 size={16} /> Applied &amp; ROI
+              </span>
+              <span className="nav-count">{state.applied_jobs.length}</span>
+            </button>
+
+            <button
+              className={`nav-btn ${activeTab === "prep" ? "active" : ""}`}
+              onClick={() => setActiveTab("prep")}
+            >
+              <span className="nav-btn-left">
+                <BookOpen size={16} /> Content &amp; Prep
+              </span>
+              <span className="nav-count">{prepDone.length}/12</span>
+            </button>
+          </nav>
         </div>
-        <div className="grid">
-          {visibleFollowups.length === 0 ? (
-            <div className="sub">
-              {scheduledFollowupsCount > 0
-                ? `No follow-ups due today (${scheduledFollowupsCount} scheduled for +3 days).`
-                : "No follow-ups queued yet—click Mark Done on any item to track it here."}
+
+        <div className="sidebar-footer">
+          <div>Mode: {isLocalBackend ? "Local (CMD Ready)" : state.updated_at}</div>
+          <a href="https://dev-abhishekanand.github.io/" target="_blank" rel="noreferrer">
+            Public Portfolio &rarr;
+          </a>
+        </div>
+      </aside>
+
+      <main className="main">
+        <div className="topbar">
+          <div>
+            <h1>{TAB_TITLES[activeTab].title}</h1>
+            <div className="topbar-sub">{TAB_TITLES[activeTab].sub}</div>
+          </div>
+          <div className="toolbar">
+            <button className="btn-primary" onClick={() => runCmd("open_naukri")}>
+              <RefreshCw size={14} /> Naukri Bump
+            </button>
+            <button className="btn-ghost" onClick={handleHiringPostsClick}>
+              <Search size={14} /> Hiring Posts
+            </button>
+            <button className="btn-amber" onClick={() => runCmd("gmail_sync")}>
+              <Inbox size={14} /> Gmail Sync
+            </button>
+            {isLocalBackend && (
+              <button className="btn-purple" onClick={() => runCmd("git_sync")}>
+                <GitBranch size={14} /> GitHub Sync
+              </button>
+            )}
+          </div>
+        </div>
+
+        {activeTab === "overview" && (
+          <>
+            <div className="kpi-grid">
+              <div className="kpi-card">
+                <div className="kpi-val">{state.applied_jobs.length}</div>
+                <div className="kpi-lbl">Total Jobs Applied</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-val">{gmailItems.length}</div>
+                <div className="kpi-lbl">Gmail Alerts Pending</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-val">{dueFollowups.length}</div>
+                <div className="kpi-lbl">
+                  Follow-Ups Due ({scheduledFollowupsCount} scheduled)
+                </div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-val">
+                  {routineDone.length} / {DAILY_TASKS.length}
+                </div>
+                <div className="kpi-lbl">Today&apos;s Routine</div>
+              </div>
             </div>
-          ) : (
-            visibleFollowups.map((item) => {
-              const isDue = item.follow_up_due ? item.follow_up_due <= todayStr : false;
-              const followPitch = buildFollowUpPitch(item);
-              return (
-                <div key={item.id} className="card">
-                  <div>
-                    <span className={`badge ${isDue ? "badge-due" : "badge-wait"}`}>
-                      <Clock size={11} style={{ marginRight: 4, verticalAlign: "middle" }} />
-                      {isDue ? "DUE FOR FOLLOW-UP" : `Follow-up: ${item.follow_up_due || "in 3 days"}`}
+
+            <div className="panel">
+              <div className="section-head">
+                <h2>Quick Paste &amp; Auto-Analyze Hiring Post</h2>
+                {pasteText && (
+                  <button className="btn-ghost" onClick={() => setPasteText("")}>
+                    Clear
+                  </button>
+                )}
+              </div>
+              <textarea
+                className="paste-textarea"
+                placeholder="Paste any LinkedIn post, WhatsApp/Telegram forward, company career link, or JD here..."
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+              />
+              {analyzed && (
+                <div className="analysis-card">
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                    <span className="badge" style={{ marginBottom: 0 }}>
+                      {analyzed.matchedSkills.length >= 2 ? "Strong Fit" : "Review Fit"} (
+                      {analyzed.matchedSkills.length} skills)
                     </span>
-                    <div className="card-title">{item.title}</div>
-                    <div className="card-meta">
-                      {item.company} &bull; Sent: {item.completed_at || todayStr}
-                    </div>
-                    <a className="card-link" href={item.url} target="_blank" rel="noreferrer">
-                      {item.url}
-                    </a>
+                    {analyzed.highExpWarning && (
+                      <span className="badge badge-due" style={{ marginBottom: 0 }}>
+                        Asks {analyzed.minExp}+ yrs
+                      </span>
+                    )}
+                    {analyzed.isDuplicate && (
+                      <span className="badge badge-due" style={{ marginBottom: 0 }}>
+                        Already Applied / Queued
+                      </span>
+                    )}
+                    <strong>{analyzed.roleGuess}</strong>
                   </div>
-                  <div className="pitch-box">{followPitch}</div>
+                  {analyzed.matchedSkills.length > 0 && (
+                    <div className="skill-pills">
+                      {analyzed.matchedSkills.map((s) => (
+                        <span key={s} className="skill-pill">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="card-meta">
+                    {analyzed.primaryEmail
+                      ? `Email: ${analyzed.emails.join(", ")}`
+                      : "No email detected"}{" "}
+                    &bull;{" "}
+                    {analyzed.primaryUrl ? `Link: ${analyzed.primaryUrl}` : "No link detected"}
+                  </div>
                   <div className="actions">
-                    <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
-                      <ExternalLink size={13} /> Open Profile / Job
-                    </a>
-                    <button className="btn-ghost" onClick={() => copyText(followPitch)}>
-                      <Copy size={13} /> Copy Follow-Up
-                    </button>
-                    {item.email && (
+                    {analyzed.primaryUrl && (
                       <a
-                        className="btn btn-amber"
-                        href={buildGmailComposeUrl(
-                          item.email,
-                          `Following up: ${item.title} | Abhishek Anand`,
-                          followPitch
-                        )}
+                        className="btn btn-primary"
+                        href={analyzed.primaryUrl}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <Mail size={13} /> Follow-Up Gmail
+                        <ExternalLink size={13} /> Open &amp; Apply
                       </a>
                     )}
-                    <button className="btn-green" onClick={() => closeFollowUp(item.id)}>
-                      <Archive size={13} /> Replied / Archive
+                    {analyzed.primaryEmail && (
+                      <>
+                        <button className="btn-amber" onClick={handleCreateGmailDraft}>
+                          <Mail size={13} />{" "}
+                          {isLocalBackend ? "Create Gmail Draft (with PDF)" : "Open Gmail Compose"}
+                        </button>
+                        <button className="btn-ghost" onClick={() => copyText(analyzed.plainEmail)}>
+                          <Copy size={13} /> Copy Email
+                        </button>
+                      </>
+                    )}
+                    <button className="btn-green" onClick={handleAddAnalyzedToQueue}>
+                      <CheckCircle2 size={13} /> Add to Queue
                     </button>
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
-      </section>
-
-      <section>
-        <div className="section-head">
-          <h2>Gmail Job Section ({gmailItems.length})</h2>
-          <div className="sub">Auto-synced at 8:00 AM, 2:00 PM &amp; 8:00 PM from LinkedIn, Naukri &amp; Indeed alerts</div>
-        </div>
-        <div className="grid">
-          {gmailItems.length === 0 ? (
-            <div className="sub">No Gmail job alerts pending.</div>
-          ) : (
-            gmailItems.map(renderCard)
-          )}
-        </div>
-      </section>
-
-      <section id="outreach-section">
-        <div className="section-head">
-          <h2>Manual Outreach &amp; Portal Queue ({nonGmailItems.length})</h2>
-          <div className="filters">
-            {(["all", "outreach", "apply", "gmail"] as const).map((f) => (
-              <button
-                key={f}
-                className={`btn-ghost ${queueFilter === f ? "active" : ""}`}
-                onClick={() => setQueueFilter(f)}
-              >
-                {f === "all"
-                  ? "Portals & Outreach"
-                  : f === "outreach"
-                  ? "Direct Outreach"
-                  : f === "apply"
-                  ? "Wellfound / Cutshort"
-                  : "Gmail Alerts"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid">
-          {filteredQueue.length === 0 ? (
-            <div className="sub">No pending items in this view.</div>
-          ) : (
-            filteredQueue.map(renderCard)
-          )}
-        </div>
-      </section>
-
-      <section>
-        <div className="section-head">
-          <h2>Interview Prep Hub ({prepDone.length} / 12)</h2>
-          <div className="sub">3–4 YOE Indian Frontend Rounds (JS Internals + Machine Coding + Architecture)</div>
-        </div>
-        <div className="prep-grid">
-          {PREP_GROUPS.map((grp) => (
-            <div key={grp.title} className="prep-card">
-              <h3>{grp.title}</h3>
-              {grp.items.map((item) => {
-                const done = prepDone.includes(item.id);
-                return (
-                  <label key={item.id} className={`prep-item ${done ? "done" : ""}`}>
-                    <input
-                      type="checkbox"
-                      checked={done}
-                      onChange={() => togglePrep(item.id)}
-                    />
-                    <span>{item.label}</span>
-                  </label>
-                );
-              })}
+              )}
             </div>
-          ))}
-        </div>
-      </section>
 
-      <section>
-        <h2>7-Day Niche LinkedIn Posts Queue</h2>
-        <div className="grid">
-          {state.posts_queue.map((p) => (
-            <div key={p.day} className={`card ${p.status === "published" ? "done" : ""}`}>
-              <div>
-                <span className="badge">
-                  Day {p.day} &bull; {p.status.toUpperCase()}
+            <div className="panel">
+              <div className="section-head">
+                <h2>Things to Do (Manual Actions)</h2>
+                <span className="sub">
+                  {todosDone.length} / {THINGS_TO_DO.length} done
                 </span>
-                <div className="card-title">{p.topic}</div>
-                {p.url && (
-                  <a className="card-link" href={p.url} target="_blank" rel="noreferrer">
-                    {p.url}
-                  </a>
-                )}
               </div>
-              <div className="pitch-box">{p.content}</div>
-              <div className="actions">
-                {p.url && (
-                  <a className="btn btn-primary" href={p.url} target="_blank" rel="noreferrer">
-                    <ExternalLink size={13} /> View Post
+              <div className="cheat-sheet">
+                <div>
+                  <strong>Call Cheat-Sheet:</strong> 3.5+ yrs React.js, Next.js, TypeScript &bull;{" "}
+                  <strong>0 Days Notice</strong> &bull; Current: <strong>7 LPA</strong> &bull;
+                  Expected: <strong>~12 LPA (Negotiable)</strong>
+                </div>
+                <button
+                  className="btn-ghost"
+                  onClick={() =>
+                    copyText(
+                      "3.5+ yrs in React.js, Next.js, TypeScript | Immediate Joiner (0 days notice) | Current: 7 LPA | Expected: ~12 LPA (Negotiable)"
+                    )
+                  }
+                >
+                  <Copy size={13} /> Copy Pitch
+                </button>
+              </div>
+              <div className="vertical-list">
+                {THINGS_TO_DO.map((t) => {
+                  const done = todosDone.includes(t.id);
+                  return (
+                    <div key={t.id} className={`row-item ${done ? "done" : ""}`}>
+                      <label className="row-left" style={{ cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={done}
+                          onChange={() => toggleTodo(t.id)}
+                        />
+                        <span className="badge badge-due" style={{ marginBottom: 0 }}>
+                          {t.tag}
+                        </span>
+                        <div className="row-text">
+                          <span className="row-title">{t.title}</span>
+                          <span className="row-desc">— {t.desc}</span>
+                        </div>
+                      </label>
+                      <div className="actions">
+                        {t.url && (
+                          <a className="btn btn-primary" href={t.url} target="_blank" rel="noreferrer">
+                            <ExternalLink size={13} /> {t.btnText}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="section-head">
+                <h2>Day-to-Day Tasks (Daily Routine)</h2>
+                <button className="btn-ghost" onClick={resetRoutine}>
+                  <RotateCcw size={13} /> Reset Today
+                </button>
+              </div>
+              <div className="vertical-list">
+                {DAILY_TASKS.map((t) => {
+                  const checked = routineDone.includes(t.id);
+                  return (
+                    <label
+                      key={t.id}
+                      className={`row-item ${checked ? "done" : ""}`}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className="row-left">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRoutine(t.id)}
+                        />
+                        <span className="routine-time">{t.time}</span>
+                        <div className="row-text">
+                          <span className="row-title">{t.title}</span>
+                          <span className="row-desc">— {t.desc}</span>
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {activeTab === "queues" && (
+          <>
+            <div className="panel">
+              <div className="section-head">
+                <h2>Direct ATS &amp; Global Remote Boards</h2>
+                <button
+                  className="btn-ghost"
+                  onClick={() => runCmd("open_linkedin_settings")}
+                >
+                  <Terminal size={13} /> LinkedIn Resume Settings
+                </button>
+              </div>
+              <div className="toolbar">
+                {ATS_LINKS.map((ats) => (
+                  <a
+                    key={ats.label}
+                    className="btn btn-ghost"
+                    href={ats.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={13} /> {ats.label}
                   </a>
-                )}
-                <button className="btn-ghost" onClick={() => copyText(p.content)}>
-                  <Copy size={13} /> Copy Post
+                ))}
+              </div>
+            </div>
+
+            <div className="section-head">
+              <div className="filters">
+                <button
+                  className={`btn-ghost ${queueFilter === "gmail" ? "active" : ""}`}
+                  onClick={() => setQueueFilter("gmail")}
+                >
+                  Gmail Job Section ({gmailItems.length})
+                </button>
+                <button
+                  className={`btn-ghost ${queueFilter === "outreach" ? "active" : ""}`}
+                  onClick={() => setQueueFilter("outreach")}
+                >
+                  Direct Outreach ({outreachItems.length})
+                </button>
+                <button
+                  className={`btn-ghost ${queueFilter === "apply" ? "active" : ""}`}
+                  onClick={() => setQueueFilter("apply")}
+                >
+                  Wellfound / Cutshort ({portalItems.length})
                 </button>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      <section>
-        <div className="section-head">
-          <h2>Channel ROI Breakdown (Track After 7 Days)</h2>
-          <div className="sub">Update Status below as HR Calls arrive to see which portal converts best</div>
-        </div>
-        <div className="stats" style={{ marginBottom: 18 }}>
-          {channelRoi.map((c) => (
-            <div key={c.portal} className="stat">
-              <div className="stat-val">
-                {c.callbacks} / {c.total} ({c.rate}%)
-              </div>
-              <div className="stat-lbl">{c.portal} Callbacks</div>
+            <div className="grid">
+              {activeQueueItems.length === 0 ? (
+                <div className="sub">No pending items in this queue.</div>
+              ) : (
+                activeQueueItems.map(renderCard)
+              )}
             </div>
-          ))}
-        </div>
-      </section>
+          </>
+        )}
 
-      <section>
-        <div className="section-head">
-          <h2>Applied Jobs Tracker ({filteredJobs.length})</h2>
-          <div className="filters">
-            <input
-              type="text"
-              className="search-input"
-              placeholder="Search role, company, location..."
-              value={jobSearch}
-              onChange={(e) => setJobSearch(e.target.value)}
-            />
-            {portals.map((p) => (
-              <button
-                key={p}
-                className={`btn-ghost ${portalFilter === p ? "active" : ""}`}
-                onClick={() => setPortalFilter(p)}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Portal</th>
-              <th>Role</th>
-              <th>Company</th>
-              <th>Location</th>
-              <th>Status</th>
-              <th>Referral</th>
-              <th>Link</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredJobs.map((j, idx) => (
-              <tr key={`${j.url}-${idx}`}>
-                <td>{j.portal}</td>
-                <td>{j.title}</td>
-                <td>{j.company}</td>
-                <td>{j.location || "-"}</td>
-                <td>
-                  <select
-                    className="status-select"
-                    value={j.status}
-                    onChange={(e) => updateJobStatus(j, e.target.value)}
+        {activeTab === "followups" && (
+          <>
+            <div className="section-head">
+              <h2>
+                {dueFollowups.length} Due Today &bull; {scheduledFollowupsCount} Scheduled (+3 Days)
+              </h2>
+              {scheduledFollowupsCount > 0 && (
+                <button
+                  className="btn-ghost"
+                  onClick={() => setShowScheduledFollowups((v) => !v)}
+                >
+                  {showScheduledFollowups
+                    ? "Show Due Only"
+                    : `Show Scheduled (${scheduledFollowupsCount})`}
+                </button>
+              )}
+            </div>
+            <div className="grid">
+              {visibleFollowups.length === 0 ? (
+                <div className="panel sub">
+                  {scheduledFollowupsCount > 0
+                    ? `No follow-ups due today (${scheduledFollowupsCount} scheduled for +3 days).`
+                    : "No follow-ups queued yet—click Done on any job or outreach card to track it here."}
+                </div>
+              ) : (
+                visibleFollowups.map((item) => {
+                  const isDue = item.follow_up_due ? item.follow_up_due <= todayStr : false;
+                  const followPitch = buildFollowUpPitch(item);
+                  return (
+                    <div key={item.id} className="card">
+                      <div>
+                        <span className={`badge ${isDue ? "badge-due" : "badge-wait"}`}>
+                          <Clock size={11} />
+                          {isDue
+                            ? "DUE FOR FOLLOW-UP"
+                            : `Follow-up: ${item.follow_up_due || "in 3 days"}`}
+                        </span>
+                        <div className="card-title">{item.title}</div>
+                        <div className="card-meta">
+                          {item.company} &bull; Sent: {item.completed_at || todayStr}
+                        </div>
+                        <a
+                          className="card-link"
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={item.url}
+                        >
+                          {item.url}
+                        </a>
+                      </div>
+                      <div className="pitch-box">{followPitch}</div>
+                      <div className="actions">
+                        <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
+                          <ExternalLink size={13} /> Open
+                        </a>
+                        <button className="btn-ghost" onClick={() => copyText(followPitch)}>
+                          <Copy size={13} /> Copy
+                        </button>
+                        {item.email && (
+                          <a
+                            className="btn btn-amber"
+                            href={buildGmailComposeUrl(
+                              item.email,
+                              `Following up: ${item.title} | Abhishek Anand`,
+                              followPitch
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <Mail size={13} /> Gmail
+                          </a>
+                        )}
+                        <button className="btn-green" onClick={() => closeFollowUp(item.id)}>
+                          <Archive size={13} /> Archive
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === "applied" && (
+          <>
+            <div className="kpi-grid">
+              {channelRoi.map((c) => (
+                <div key={c.portal} className="kpi-card">
+                  <div className="kpi-val">
+                    {c.callbacks} / {c.total} ({c.rate}%)
+                  </div>
+                  <div className="kpi-lbl">{c.portal} Callbacks</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="section-head">
+              <input
+                type="text"
+                className="search-input"
+                placeholder="Search role, company, location..."
+                value={jobSearch}
+                onChange={(e) => setJobSearch(e.target.value)}
+              />
+              <div className="filters">
+                {portals.map((p) => (
+                  <button
+                    key={p}
+                    className={`btn-ghost ${portalFilter === p ? "active" : ""}`}
+                    onClick={() => setPortalFilter(p)}
                   >
-                    {JOB_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <div style={{ display: "flex", gap: 4 }}>
-                    <a
-                      className="btn btn-ghost"
-                      style={{ padding: "3px 7px", fontSize: "0.74rem" }}
-                      href={buildReferralUrl(j.company)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <UserPlus size={12} /> Find
-                    </a>
-                    <button
-                      className="btn-ghost"
-                      style={{ padding: "3px 7px", fontSize: "0.74rem" }}
-                      onClick={() => copyText(buildReferralPitch(j))}
-                    >
-                      <Copy size={12} />
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Portal</th>
+                    <th>Role</th>
+                    <th>Company</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Referral</th>
+                    <th>Link</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredJobs.map((j, idx) => (
+                    <tr key={`${j.url}-${idx}`}>
+                      <td>{j.portal}</td>
+                      <td>{j.title}</td>
+                      <td>{j.company}</td>
+                      <td>{j.location || "-"}</td>
+                      <td>
+                        <select
+                          className="status-select"
+                          value={j.status}
+                          onChange={(e) => updateJobStatus(j, e.target.value)}
+                        >
+                          {JOB_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <div className="actions">
+                          <a
+                            className="btn btn-ghost"
+                            style={{ padding: "4px 8px", fontSize: "0.74rem" }}
+                            href={buildReferralUrl(j.company)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <UserPlus size={12} /> Find
+                          </a>
+                          <button
+                            className="btn-ghost"
+                            style={{ padding: "4px 8px", fontSize: "0.74rem" }}
+                            onClick={() => copyText(buildReferralPitch(j))}
+                          >
+                            <Copy size={12} />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <a href={j.url} target="_blank" rel="noreferrer">
+                          Open
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {activeTab === "prep" && (
+          <>
+            <div className="panel">
+              <div className="section-head">
+                <h2>Interview Prep Hub ({prepDone.length} / 12)</h2>
+                <span className="sub">3–4 YOE Indian Frontend Rounds</span>
+              </div>
+              <div className="prep-grid">
+                {PREP_GROUPS.map((grp) => (
+                  <div key={grp.title} className="prep-card">
+                    <h3>{grp.title}</h3>
+                    {grp.items.map((item) => {
+                      const done = prepDone.includes(item.id);
+                      return (
+                        <label key={item.id} className={`prep-item ${done ? "done" : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={done}
+                            onChange={() => togglePrep(item.id)}
+                          />
+                          <span>{item.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="section-head">
+              <h2>
+                7-Day Niche LinkedIn Posts ({publishedPosts} / {state.posts_queue.length} Published)
+              </h2>
+            </div>
+            <div className="grid">
+              {state.posts_queue.map((p) => (
+                <div key={p.day} className={`card ${p.status === "published" ? "done" : ""}`}>
+                  <div>
+                    <span className="badge">
+                      Day {p.day} &bull; {p.status.toUpperCase()}
+                    </span>
+                    <div className="card-title">{p.topic}</div>
+                    {p.url && (
+                      <a className="card-link" href={p.url} target="_blank" rel="noreferrer">
+                        {p.url}
+                      </a>
+                    )}
+                  </div>
+                  <div className="pitch-box">{p.content}</div>
+                  <div className="actions">
+                    {p.url && (
+                      <a className="btn btn-primary" href={p.url} target="_blank" rel="noreferrer">
+                        <ExternalLink size={13} /> View Post
+                      </a>
+                    )}
+                    <button className="btn-ghost" onClick={() => copyText(p.content)}>
+                      <Copy size={13} /> Copy Post
                     </button>
                   </div>
-                </td>
-                <td>
-                  <a href={j.url} target="_blank" rel="noreferrer">
-                    Open
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
 
       {toast && <div className="toast">{toast}</div>}
     </div>
