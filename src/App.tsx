@@ -106,6 +106,22 @@ const THINGS_TO_DO = [
     btnText: "Open GitHub",
   },
   {
+    id: "todo-github-profile",
+    tag: "One-Time • 10-Sec Closer",
+    title: "Add Bio, Portfolio & Location on GitHub Profile",
+    desc: "Paste Bio: 'Frontend Engineer | React.js, Next.js, TypeScript | 3.5+ Yrs | Immediate Joiner' + Portfolio URL + Pin top 3 repos.",
+    url: "https://github.com/settings/profile",
+    btnText: "Open GitHub Settings",
+  },
+  {
+    id: "todo-micro-audit",
+    tag: "Weekly • 30%+ Reply Rate",
+    title: "Send 5 Dream-Startup 'Micro-Audit' Cold Emails",
+    desc: "Pick 5 target startups/week, spot 1 UI/CWV/UX improvement on their app, and include it in your 3-paragraph email.",
+    url: "https://wellfound.com/jobs",
+    btnText: "Browse Startups",
+  },
+  {
     id: "todo-machine-coding",
     tag: "Daily • 45 Mins",
     title: "Practice 1 No-AI Machine Coding / JS Internals Problem",
@@ -147,8 +163,8 @@ const DAILY_TASKS = [
   {
     id: "task-post-sync",
     time: "8:00 PM • Evening Routine",
-    title: "Publish Daily Niche Post & Sync to GitHub",
-    desc: "Post today's React/Next.js insight on LinkedIn, review callbacks, and click Sync & Push to GitHub.",
+    title: "5-Comment Loop + Niche Post & Sync to GitHub",
+    desc: "Leave 5 thoughtful comments on Indian EM/Founder posts, publish today's React/Next.js post, and click Sync & Push.",
   },
 ];
 
@@ -206,6 +222,26 @@ const ATS_LINKS = [
   {
     label: "Ashby (Next.js / React)",
     url: "https://www.google.com/search?q=site:jobs.ashbyhq.com+(%22React%22+OR+%22Next.js%22)+%22India%22",
+  },
+  {
+    label: "YC Work at a Startup",
+    url: "https://www.workatastartup.com/jobs?query=React",
+  },
+  {
+    label: "Himalayas (Remote React)",
+    url: "https://himalayas.app/jobs/react",
+  },
+  {
+    label: "RemoteOK (React)",
+    url: "https://remoteok.com/remote-react-jobs",
+  },
+  {
+    label: "Arc.dev (Remote)",
+    url: "https://arc.dev/remote-jobs/reactjs",
+  },
+  {
+    label: "5-Comment Loop (EMs)",
+    url: "https://www.linkedin.com/search/results/content/?keywords=%22Frontend%22%20OR%20%22React%22%20%22hiring%22&datePosted=%22past-24h%22",
   },
 ];
 
@@ -506,6 +542,14 @@ export default function App() {
   });
 
   const portals = ["All", ...Array.from(new Set(state.applied_jobs.map((j) => j.portal)))];
+  const channelRoi = Array.from(new Set(state.applied_jobs.map((j) => j.portal))).map((portal) => {
+    const rows = state.applied_jobs.filter((j) => j.portal === portal);
+    const callbacks = rows.filter((j) =>
+      ["HR Call", "Tech Round 1", "Tech Round 2", "Final Round", "Offer"].includes(j.status)
+    ).length;
+    const rate = rows.length ? Math.round((callbacks / rows.length) * 100) : 0;
+    return { portal, total: rows.length, callbacks, rate };
+  });
   const filteredJobs = state.applied_jobs.filter((j) => {
     const matchesPortal = portalFilter === "All" || j.portal === portalFilter;
     const q = jobSearch.trim().toLowerCase();
@@ -872,6 +916,23 @@ export default function App() {
                   <Copy size={13} /> Copy Post
                 </button>
               </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head">
+          <h2>Channel ROI Breakdown (Track After 7 Days)</h2>
+          <div className="sub">Update Status below as HR Calls arrive to see which portal converts best</div>
+        </div>
+        <div className="stats" style={{ marginBottom: 18 }}>
+          {channelRoi.map((c) => (
+            <div key={c.portal} className="stat">
+              <div className="stat-val">
+                {c.callbacks} / {c.total} ({c.rate}%)
+              </div>
+              <div className="stat-lbl">{c.portal} Callbacks</div>
             </div>
           ))}
         </div>
