@@ -6,6 +6,7 @@ import {
   GitBranch,
   Mail,
   RefreshCw,
+  RotateCcw,
   Search,
   Terminal,
 } from "lucide-react";
@@ -48,6 +49,45 @@ interface DashboardState {
   updated_at: string;
 }
 
+const DAILY_TASKS = [
+  {
+    id: "task-naukri-bump",
+    time: "8:30 AM • Morning Peak",
+    title: "Bump Naukri Profile & Apply (5–10 jobs)",
+    desc: "Save headline on Naukri so you rank #1 in recruiter searches, then apply to 24h–7d React roles.",
+  },
+  {
+    id: "task-instahyre-hirist",
+    time: "9:00 AM • Morning Peak",
+    title: "Run Instahyre & Hirist 1-Click Apply",
+    desc: "Apply to fresh matching React.js / Next.js / Frontend roles (highest callback rate in India).",
+  },
+  {
+    id: "task-linkedin-apply",
+    time: "9:15 AM • Morning Peak",
+    title: "LinkedIn Easy Apply (10–15/day max, Past Week)",
+    desc: "Keep daily volume safe to avoid account restrictions; skip unverified custom questions.",
+  },
+  {
+    id: "task-outreach",
+    time: "12:30 PM • Midday Window",
+    title: "Send 5–15 Direct Outreach DMs / Emails",
+    desc: "Use the ≤200-char pitches below for Hiring Now / Immediate Joiner posts on LinkedIn.",
+  },
+  {
+    id: "task-wellfound-cutshort",
+    time: "12:45 PM • Midday Window",
+    title: "Submit Wellfound & Cutshort Applications",
+    desc: "Click Open & Apply on queued startup roles and paste the tailored cover note.",
+  },
+  {
+    id: "task-post-sync",
+    time: "6:00 PM • Evening Routine",
+    title: "Publish Daily Niche Post & Sync to GitHub",
+    desc: "Post today's React/Next.js insight on LinkedIn, review callbacks, and click Sync & Push to GitHub.",
+  },
+];
+
 const FALLBACK_URLS: Record<string, string> = {
   open_naukri: "https://www.naukri.com/mnjuser/profile",
   open_linkedin_posts:
@@ -56,6 +96,7 @@ const FALLBACK_URLS: Record<string, string> = {
 };
 
 const STORAGE_KEY_DONE = "job_dashboard_done_ids_v1";
+const STORAGE_KEY_ROUTINE = "job_dashboard_routine_v1";
 
 export default function App() {
   const [state, setState] = useState<DashboardState>({
@@ -67,6 +108,11 @@ export default function App() {
   const [isLocalBackend, setIsLocalBackend] = useState(false);
   const [queueFilter, setQueueFilter] = useState<"all" | "outreach" | "apply">("all");
   const [toast, setToast] = useState<string | null>(null);
+  const [routineDone, setRoutineDone] = useState<string[]>(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_ROUTINE) || "{}");
+    return saved.date === today ? saved.ids || [] : [];
+  });
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -109,6 +155,22 @@ export default function App() {
   useEffect(() => {
     loadState();
   }, []);
+
+  const toggleRoutine = (id: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const next = routineDone.includes(id)
+      ? routineDone.filter((x) => x !== id)
+      : [...routineDone, id];
+    setRoutineDone(next);
+    localStorage.setItem(STORAGE_KEY_ROUTINE, JSON.stringify({ date: today, ids: next }));
+  };
+
+  const resetRoutine = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setRoutineDone([]);
+    localStorage.setItem(STORAGE_KEY_ROUTINE, JSON.stringify({ date: today, ids: [] }));
+    notify("Daily checklist reset for today!");
+  };
 
   const copyText = async (text: string) => {
     await navigator.clipboard.writeText(text);
@@ -192,6 +254,12 @@ export default function App() {
         </div>
         <div className="stat">
           <div className="stat-val">
+            {routineDone.length} / {DAILY_TASKS.length}
+          </div>
+          <div className="stat-lbl">Today&apos;s Routine Done</div>
+        </div>
+        <div className="stat">
+          <div className="stat-val">
             {publishedPosts} / {state.posts_queue.length}
           </div>
           <div className="stat-lbl">Posts Published / 7</div>
@@ -215,6 +283,34 @@ export default function App() {
 
       <section>
         <div className="section-head">
+          <h2>Day-to-Day Tasks (Daily Routine)</h2>
+          <button className="btn-ghost" onClick={resetRoutine}>
+            <RotateCcw size={14} /> Reset Today
+          </button>
+        </div>
+        <div className="routine-list">
+          {DAILY_TASKS.map((t) => {
+            const checked = routineDone.includes(t.id);
+            return (
+              <label key={t.id} className={`routine-item ${checked ? "checked" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleRoutine(t.id)}
+                />
+                <div>
+                  <div className="routine-time">{t.time}</div>
+                  <div className="card-title">{t.title}</div>
+                  <div className="card-meta">{t.desc}</div>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head">
           <h2>Manual Outreach &amp; Apply Queue (One-Click Actions)</h2>
           <div className="filters">
             {(["all", "outreach", "apply"] as const).map((f) => (
@@ -232,44 +328,57 @@ export default function App() {
           {filteredQueue.length === 0 ? (
             <div className="sub">No items in this view.</div>
           ) : (
-            filteredQueue.map((item) => (
-              <div key={item.id} className={`card ${item.done ? "done" : ""}`}>
-                <div>
-                  <span className="badge">
-                    {item.portal} &bull; {item.type.toUpperCase()}
-                  </span>
-                  <div className="card-title">{item.title}</div>
-                  <div className="card-meta">
-                    {item.company}
-                    {item.location ? ` • ${item.location}` : ""}
+            filteredQueue.map((item) => {
+              const pitchLen = item.pitch?.length || 0;
+              const isOverLimit = item.type === "outreach" && pitchLen > 200;
+              return (
+                <div key={item.id} className={`card ${item.done ? "done" : ""}`}>
+                  <div>
+                    <span className="badge">
+                      {item.portal} &bull; {item.type.toUpperCase()}
+                    </span>
+                    <div className="card-title">{item.title}</div>
+                    <div className="card-meta">
+                      {item.company}
+                      {item.location ? ` • ${item.location}` : ""}
+                    </div>
+                  </div>
+                  {item.pitch && (
+                    <div>
+                      <div className="pitch-box">{item.pitch}</div>
+                      {item.type === "outreach" && (
+                        <div className={`char-count ${isOverLimit ? "over" : ""}`}>
+                          {pitchLen} / 200 chars (LinkedIn connection note limit)
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="actions">
+                    <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
+                      <ExternalLink size={14} /> Open &amp; {item.type === "outreach" ? "DM" : "Apply"}
+                    </a>
+                    {item.pitch && (
+                      <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
+                        <Copy size={14} /> Copy Pitch
+                      </button>
+                    )}
+                    {item.email && (
+                      <a
+                        className="btn btn-amber"
+                        href={`mailto:${item.email}?subject=${encodeURIComponent(
+                          `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`
+                        )}&body=${encodeURIComponent(item.pitch || "")}`}
+                      >
+                        <Mail size={14} /> Email
+                      </a>
+                    )}
+                    <button className="btn-green" onClick={() => toggleItem(item.id)}>
+                      <CheckCircle2 size={14} /> {item.done ? "Undo" : "Mark Done"}
+                    </button>
                   </div>
                 </div>
-                {item.pitch && <div className="pitch-box">{item.pitch}</div>}
-                <div className="actions">
-                  <a className="btn btn-primary" href={item.url} target="_blank" rel="noreferrer">
-                    <ExternalLink size={14} /> Open &amp; {item.type === "outreach" ? "DM" : "Apply"}
-                  </a>
-                  {item.pitch && (
-                    <button className="btn-ghost" onClick={() => copyText(item.pitch!)}>
-                      <Copy size={14} /> Copy Pitch
-                    </button>
-                  )}
-                  {item.email && (
-                    <a
-                      className="btn btn-amber"
-                      href={`mailto:${item.email}?subject=${encodeURIComponent(
-                        `Application for ${item.title} | Immediate Joiner (3.5+ Yrs React/Next.js)`
-                      )}&body=${encodeURIComponent(item.pitch || "")}`}
-                    >
-                      <Mail size={14} /> Email
-                    </a>
-                  )}
-                  <button className="btn-green" onClick={() => toggleItem(item.id)}>
-                    <CheckCircle2 size={14} /> {item.done ? "Undo" : "Mark Done"}
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </section>
