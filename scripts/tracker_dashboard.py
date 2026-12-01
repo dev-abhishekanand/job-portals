@@ -281,7 +281,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
     f'<tr><td><b>{esc(job.get("title") or "Untitled role")}</b><small>{esc(job.get("company") or "Company not listed")} · {esc(job.get("location") or "Location not specified")}</small><a href="{safe_link(job.get("job_url"))}" target="_blank" rel="noopener noreferrer">Open job ↗</a></td>'
     f'<td><span class="pill">{esc(labels.get(job.get("application_status"), job.get("application_status") or "Applied"))}</span></td>'
     f'<td>{esc(job.get("applied_at") or "—")}</td><td>{esc(job.get("follow_up_date") or "Not scheduled")}</td>'
-    f'<td><small>Via: {esc(job.get("applied_via") or "—")}</small><small>Application ID: {esc(job.get("application_id") or "—")}</small><small>Recruiter: {esc(job.get("recruiter") or "—")}</small></td></tr>'
+    f'<td><small>Via: {esc(job.get("applied_via") or "—")}</small><small>Application ID: {esc(job.get("application_id") or "—")}</small><small>Recruiter: {esc(job.get("recruiter") or "—")}</small><small>Notes: {esc(job.get("notes") or "—")}</small></td></tr>'
     for job in applied_jobs
 ) or '<tr><td colspan="5" class="empty">No applications recorded yet. After submitting a job, change its status to Applied in the jobs list.</td></tr>'}
 </tbody></table></div>
