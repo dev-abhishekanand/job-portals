@@ -33,13 +33,13 @@ If port 8765 is already in use, start with `python scripts\tracker_dashboard.py 
 1. Click **Run job scanner in Command Prompt**. A separate Windows Command Prompt opens and runs `scripts\test_live_matching.py` through `scripts\run_dashboard_scan.py` using your local Python environment and local `config\profile.json`.
 2. Watch the scanner output in that Command Prompt or the dashboard's **Latest scan output** panel. The dashboard shows running, completed, failed or interrupted status and refreshes automatically while a scan is active. It can take time because it queries multiple employer career systems. Do not close the scanner window until the scan finishes.
 3. After the scan finishes, the dashboard shows the final status. Refresh once if needed; newly discovered vacancies, match scores and scan history are read from the same local database.
-4. Search and review the saved jobs. The **Why this job matched / what to check** panel shows matched skills, matching notes, eligibility warnings, experience requirements and a description preview.
+4. The main **Jobs to review and apply** list defaults to **Not applied**, so jobs you have already applied for disappear from this working list. Search and review the remaining jobs. The **Why this job matched / what to check** panel shows matched skills, matching notes, eligibility warnings, experience requirements and a description preview.
 5. Click **Open job** to inspect the employer's listing. Click **Prepare application** to open the assisted application workflow in a separate Command Prompt and visible browser.
 6. Review every prefilled field, complete unanswered questions and submit manually on the employer's website. The helper never clicks Submit.
-7. Return to the dashboard and update the application status, applied date, follow-up date, application source, application ID, recruiter, resume version and notes.
+7. After you actually submit an application on the employer website, return to the dashboard and change its status to **Applied**. It will leave the default jobs-to-apply list and be retained in the separate **Applied applications** section. Update the applied date, follow-up date, application source, application ID, recruiter, resume version and notes there. You can still choose **All application statuses** in the main filter to show every saved job together.
 8. Review the follow-up panel and latest scan history. Use **Export applications CSV** for an Excel-compatible copy.
 
-The dashboard also supports manual job entry, application history, status filtering and searching.
+The dashboard also supports manual job entry, application history, status filtering and searching. The main list defaults to `not_applied`; all non-`not_applied` records remain in SQLite and are displayed separately in the Applied applications section (latest 100). The follow-up panel continues to show upcoming follow-ups.
 
 ### Daily priority shortlist
 
@@ -49,7 +49,7 @@ The top of the dashboard includes **Today's priority shortlist**, showing up to 
 - 25 points: title match against `target_roles` in the private `config/profile.json`, or a frontend / React / Next.js title signal.
 - 20 points: matched profile skills saved with the job.
 - 10 points: preferred-location fit, with lower credit for broad India / remote wording.
-- 5 points: posting freshness, falling back to first-discovered date when publication date is missing.
+- 5 points: posting freshness, using the employer-provided publication date only.
 
 Only jobs with a valid source-provided publication date from today through the previous 7 calendar days are eligible. A job exactly 7 days old is included; an 8-day-old job, future-dated job, or job with no reliable publication date is excluded. First-discovered time is never substituted for the employer's posting date. The scanner applies this cutoff before scoring and saving scan results, and the dashboard applies it again when building the shortlist. Rejected roles and jobs already moved into an application status are excluded. The shortlist respects the dashboard's current search, application-status and match-type filters. Each card explains its ranking signals and links to the employer listing or the existing **Prepare application** workflow. This score only orders manual review; it does not guarantee eligibility, verify that a vacancy is still open, or submit an application.
 
