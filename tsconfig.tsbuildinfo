@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx"],"version":"5.6.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/appliedroitab.tsx","./src/components/errorboundary.tsx","./src/components/followupstab.tsx","./src/components/overviewtab.tsx","./src/components/prepcontenttab.tsx","./src/components/queuestab.tsx","./src/components/sidebar.tsx","./src/data/constants.ts","./src/utils/jobhelpers.ts"],"version":"5.6.3"}
