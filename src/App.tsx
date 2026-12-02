@@ -68,6 +68,23 @@ const TAB_TITLES: Record<NavTab, { title: string; sub: string }> = {
  *      (cleaning up its local state/effects) and mounts the new subtree.
  *    - Lists (`.map` in QueuesTab / AppliedRoiTab): Stable `key={item.id}` tells React which specific card was
  *      removed on "Mark Done" or "Not Accepting" so React removes only that 1 DOM node instead of re-rendering all cards.
+ *
+ * [Frontend Interview Revision Guide — Core JS & React Concepts]
+ * 1. Event Loop: Call Stack executes synchronous code -> Microtask Queue (Promises, queueMicrotask)
+ *    drains completely before the next Macrotask (setTimeout, setInterval, I/O) runs.
+ * 2. Closures & Lexical Scope: Inner functions retain access to variables from their outer scope even after
+ *    the outer function returns (used in every event handler like `() => markItemDone(item.id)`).
+ * 3. `this`, call, apply, bind:
+ *    - `fn.call(obj, a, b)` invokes immediately with explicit `this` and comma args.
+ *    - `fn.apply(obj, [a, b])` invokes immediately with explicit `this` and an array of args.
+ *    - `const bound = fn.bind(obj)` returns a new function with `this` permanently bound.
+ * 4. Polyfills (Machine Coding):
+ *    - `debounce(fn, delay)`: resets timer on every call; runs only after `delay` ms of silence (search inputs).
+ *    - `throttle(fn, limit)`: executes at most once every `limit` ms (scroll/resize listeners).
+ *    - `Promise.all(promises)`: resolves when all resolve (in order) or rejects immediately on first rejection.
+ * 5. State & Performance:
+ *    - TanStack Query (Server State: caching, staleTime, background refetch, deduping) vs Redux Toolkit (Client State).
+ *    - Core Web Vitals: LCP (<2.5s, SSR/preload), INP (<200ms, useTransition/debounce), CLS (<0.1, fixed dimensions).
  */
 export default function App() {
   // [TypeScript Concept — Generic useState<T>] enforces shape of state across all updates.

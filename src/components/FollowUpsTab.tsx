@@ -18,10 +18,12 @@ export default function FollowUpsTab({
 }: FollowUpsTabProps) {
   const [showScheduled, setShowScheduled] = useState(false);
 
+  // [JS Array Method — .filter()] keeps only follow-ups whose due date has arrived (`<= todayStr`)
   const dueFollowups = followups.filter(
     (item) => !item.follow_up_due || item.follow_up_due <= todayStr
   );
   const scheduledCount = followups.length - dueFollowups.length;
+  // [JS Ternary `? :`] switches between all scheduled items vs only due-today items
   const visible = showScheduled ? followups : dueFollowups;
 
   return (

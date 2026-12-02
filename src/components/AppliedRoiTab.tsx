@@ -4,6 +4,7 @@ import { JOB_STATUSES } from "../data/constants";
 import { AppliedJob } from "../types";
 import { buildReferralPitch, buildReferralUrl } from "../utils/jobHelpers";
 
+// [TypeScript Concept — interface Props] enforces prop types for the Applied & ROI tab
 interface AppliedRoiTabProps {
   appliedJobs: AppliedJob[];
   onUpdateStatus: (job: AppliedJob, status: string) => void;
@@ -15,10 +16,16 @@ export default function AppliedRoiTab({
   onUpdateStatus,
   onCopy,
 }: AppliedRoiTabProps) {
+  // [React Concept — Local UI State] search & portal filter live here so typing doesn't re-render sibling tabs
   const [jobSearch, setJobSearch] = useState("");
   const [portalFilter, setPortalFilter] = useState("All");
 
+  // [JS Concept — `new Set()` + `Array.from()` + Spread `[...]`]
+  // `new Set(...)` deduplicates portal names in O(n); `Array.from()` converts the Set back into an array.
   const portals = ["All", ...Array.from(new Set(appliedJobs.map((j) => j.portal)))];
+
+  // [JS Concept — Derived State via .map() & .filter()]
+  // Computes Channel ROI metrics directly from `appliedJobs` without storing redundant state.
   const channelRoi = Array.from(new Set(appliedJobs.map((j) => j.portal))).map((portal) => {
     const rows = appliedJobs.filter((j) => j.portal === portal);
     const callbacks = rows.filter((j) =>
@@ -28,9 +35,11 @@ export default function AppliedRoiTab({
     return { portal, total: rows.length, callbacks, rate };
   });
 
+  // [JS String Methods — .trim() & .toLowerCase()] normalize user search input for case-insensitive matching
   const filteredJobs = appliedJobs.filter((j) => {
     const matchesPortal = portalFilter === "All" || j.portal === portalFilter;
     const q = jobSearch.trim().toLowerCase();
+    // [JS Concept — Logical OR `||` & Short-Circuit] empty `q` (`!q`) skips string checks
     const matchesSearch =
       !q ||
       j.title.toLowerCase().includes(q) ||
@@ -53,6 +62,7 @@ export default function AppliedRoiTab({
       </div>
 
       <div className="section-head">
+        {/* [React Concept — Controlled Input] `value` + `onChange` keeps input synced with React state */}
         <input
           type="text"
           className="search-input"

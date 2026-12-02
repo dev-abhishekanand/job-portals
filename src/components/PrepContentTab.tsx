@@ -2,6 +2,8 @@ import { Copy, ExternalLink } from "lucide-react";
 import { PREP_GROUPS } from "../data/constants";
 import { PostItem } from "../types";
 
+// [TypeScript Concept — interface Props]
+// Defines the exact contract (types) of props passed from App.tsx into PrepContentTab.
 interface PrepContentTabProps {
   prepDone: string[];
   postsQueue: PostItem[];
@@ -15,6 +17,9 @@ export default function PrepContentTab({
   onTogglePrep,
   onCopy,
 }: PrepContentTabProps) {
+  // [JS Array Method — .filter()]
+  // Returns a new array containing only posts where `p.status === "published"` (strict equality `===`
+  // checks both value and type without type coercion, unlike `==`).
   const publishedPosts = postsQueue.filter((p) => p.status === "published").length;
 
   return (
@@ -25,13 +30,18 @@ export default function PrepContentTab({
           <span className="sub">3–4 YOE Indian Frontend Rounds</span>
         </div>
         <div className="prep-grid">
+          {/* [JS Array Method + React — .map() + `key`]
+              Transforms each group object into JSX; `key={grp.title}` helps React Reconciliation
+              identify each card across renders without re-creating DOM nodes. */}
           {PREP_GROUPS.map((grp) => (
             <div key={grp.title} className="prep-card">
               <h3>{grp.title}</h3>
               {grp.items.map((item) => {
+                // [JS Array Method — .includes()] checks O(n) membership in `prepDone`
                 const done = prepDone.includes(item.id);
                 return (
                   <label key={item.id} className={`prep-item ${done ? "done" : ""}`}>
+                    {/* [React Concept — Controlled Input] `checked` is driven by React state */}
                     <input type="checkbox" checked={done} onChange={() => onTogglePrep(item.id)} />
                     <span>{item.label}</span>
                   </label>
@@ -52,9 +62,11 @@ export default function PrepContentTab({
           <div key={p.day} className={`card ${p.status === "published" ? "done" : ""}`}>
             <div>
               <span className="badge">
+                {/* [JS String Method — .toUpperCase()] formats status consistently without mutating `p.status` */}
                 Day {p.day} &bull; {p.status.toUpperCase()}
               </span>
               <div className="card-title">{p.topic}</div>
+              {/* [JSX Concept — Logical AND `&&`] renders the link only when `p.url` is truthy */}
               {p.url && (
                 <a className="card-link" href={p.url} target="_blank" rel="noreferrer">
                   {p.url}

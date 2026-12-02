@@ -26,10 +26,12 @@ export default function QueuesTab({
   onMarkDone,
   onMarkNotAccepting,
 }: QueuesTabProps) {
+  // [JS Array Method — .filter()] partitions the single `actionQueue` into focused sub-tabs
   const gmailItems = actionQueue.filter(isGmailItem);
   const outreachItems = actionQueue.filter((i) => i.type === "outreach");
   const portalItems = actionQueue.filter((i) => i.type === "apply" && !isGmailItem(i));
 
+  // [JS Chained Ternary] maps `queueFilter` union value to the corresponding array
   const activeQueueItems =
     queueFilter === "gmail"
       ? gmailItems
