@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import urllib.parse
 import webbrowser
 from datetime import datetime, timedelta
@@ -114,6 +115,7 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 "followup_queue": read_json("followup_queue.json", []),
                 "closed_jobs": read_json("closed_jobs.json", []),
                 "posts_queue": read_json("posts_queue.json", []),
+                "catchup_state": read_json("last_run_state.json", {"date": "", "completed": [], "pending_browser_waves": []}),
                 "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             }
             return self._send_json(200, state)
@@ -246,6 +248,22 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             write_json("applied_jobs.json", applied)
             return self._send_json(200, {"ok": True})
 
+        if parsed.path == "/api/scrape":
+            from scrape_portals import run_scrape
+            portal = (data.get("portal") or "all").lower()
+            summary = run_scrape(portal)
+            return self._send_json(200, {"ok": True, **summary})
+
+        if parsed.path == "/api/catchup":
+            import daily_runner
+            result = daily_runner.main()
+            return self._send_json(200, result)
+
+        if parsed.path == "/api/draft/all":
+            import daily_runner
+            drafted = daily_runner.draft_pending_outreach(max_drafts=10)
+            return self._send_json(200, {"ok": True, "drafted": drafted})
+
         if parsed.path == "/api/run":
             cmd_key = data.get("command")
             if cmd_key not in ALLOWED_COMMANDS:
@@ -264,6 +282,14 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    def _startup_catchup():
+        try:
+            import daily_runner
+            daily_runner.main()
+        except Exception as e:
+            print(f"[Startup Catch-Up] {e}")
+
+    threading.Thread(target=_startup_catchup, daemon=True).start()
     print(f"Daily Action Dashboard running at http://localhost:{PORT}")
     webbrowser.open(f"http://localhost:{PORT}")
     http.server.ThreadingHTTPServer(("127.0.0.1", PORT), DashboardHandler).serve_forever()

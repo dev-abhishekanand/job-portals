@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Copy, ExternalLink, Mail, RotateCcw } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Mail, RefreshCw, RotateCcw } from "lucide-react";
 import { DAILY_TASKS, THINGS_TO_DO } from "../data/constants";
-import { ActionItem } from "../types";
+import { ActionItem, CatchUpState } from "../types";
 import { analyzeHiringPost, buildGmailComposeUrl, LOCAL_API_BASE } from "../utils/jobHelpers";
 
 interface OverviewTabProps {
@@ -13,6 +13,8 @@ interface OverviewTabProps {
   todosDone: string[];
   existingUrls: Set<string>;
   isLocalBackend: boolean;
+  catchupState?: CatchUpState;
+  onRunCatchup: () => void;
   onToggleRoutine: (id: string) => void;
   onResetRoutine: () => void;
   onToggleTodo: (id: string) => void;
@@ -30,6 +32,8 @@ export default function OverviewTab({
   todosDone,
   existingUrls,
   isLocalBackend,
+  catchupState,
+  onRunCatchup,
   onToggleRoutine,
   onResetRoutine,
   onToggleTodo,
@@ -119,6 +123,22 @@ export default function OverviewTab({
             {routineDone.length} / {DAILY_TASKS.length}
           </div>
           <div className="kpi-lbl">Today&apos;s Routine</div>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="section-head">
+          <h2>Auto Catch-Up &amp; Missed Wave Runner</h2>
+          <button className="btn-primary" onClick={onRunCatchup}>
+            <RefreshCw size={13} /> Run Catch-Up Now
+          </button>
+        </div>
+        <div className="sub">
+          {catchupState?.pending_browser_waves && catchupState.pending_browser_waves.length > 0
+            ? `Overdue browser waves detected: ${catchupState.pending_browser_waves
+                .map((w) => `${w.time} (${w.label})`)
+                .join(" • ")}. Gmail alerts, 7-board scraping & cold-email drafts run automatically on startup or click.`
+            : `Last catch-up check: ${catchupState?.last_checked || "Ready"} • Runs automatically when start_dashboard.bat or Windows Startup launches.`}
         </div>
       </div>
 

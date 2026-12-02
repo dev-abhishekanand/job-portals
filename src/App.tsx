@@ -99,6 +99,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [queueFilter, setQueueFilter] = useState<"gmail" | "outreach" | "apply" | "closed">("gmail");
   const [isLocalBackend, setIsLocalBackend] = useState(false);
+  const [scrapingPortal, setScrapingPortal] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // [React Concept — Lazy State Initializer `useState(() => ...)`]
@@ -281,6 +282,51 @@ export default function App() {
     notify(`Added to ${isOutreach ? "Direct Outreach" : "Portals & Links"}!`);
   };
 
+  const handleScrapePortals = async (portal: string) => {
+    if (!isLocalBackend) {
+      notify("Start local backend (start_dashboard.bat) to live-scrape portals!");
+      return;
+    }
+    setScrapingPortal(portal);
+    try {
+      const res = await fetch(`${LOCAL_API_BASE}/api/scrape`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ portal }),
+      });
+      const data = await res.json();
+      notify(`Fetched ${data.added_total || 0} new matching job(s) from ${portal}!`);
+      await loadState();
+    } catch {
+      notify("Failed to scrape portals. Check local server.");
+    } finally {
+      setScrapingPortal(null);
+    }
+  };
+
+  const handleDraftAllOutreach = async () => {
+    if (!isLocalBackend) {
+      notify("Start local backend (start_dashboard.bat) to batch-create Gmail drafts with PDF!");
+      return;
+    }
+    const res = await fetch(`${LOCAL_API_BASE}/api/draft/all`, { method: "POST" });
+    const data = await res.json();
+    notify(`Created ${data.drafted || 0} Gmail draft(s) with Resume attached!`);
+    await loadState();
+  };
+
+  const handleRunCatchup = async () => {
+    if (!isLocalBackend) {
+      notify("Run run_catchup.bat or start_dashboard.bat on your PC for local catch-up!");
+      return;
+    }
+    notify("Running catch-up sync (Gmail + 7-Board Scraper + Outreach Drafts)...");
+    const res = await fetch(`${LOCAL_API_BASE}/api/catchup`, { method: "POST" });
+    const data = await res.json();
+    notify(`Catch-up complete! Drafted ${data.drafted || 0} outreach email(s).`);
+    await loadState();
+  };
+
   const handleOpenOutreachGmail = async (item: ActionItem) => {
     if (!item.email) return;
     const { subject, plain, html } = buildOutreachEmail(item);
@@ -456,7 +502,7 @@ export default function App() {
               onClick={() => {
                 setActiveTab("queues");
                 setQueueFilter("outreach");
-                runCmd("open_linkedin_posts");
+                if (isLocalBackend) handleScrapePortals("yc");
               }}
             >
               <Search size={14} /> Hiring Posts
@@ -488,6 +534,8 @@ export default function App() {
                 todosDone={todosDone}
                 existingUrls={existingUrls}
                 isLocalBackend={isLocalBackend}
+                catchupState={state.catchup_state}
+                onRunCatchup={handleRunCatchup}
                 onToggleRoutine={toggleRoutine}
                 onResetRoutine={resetRoutine}
                 onToggleTodo={toggleTodo}
@@ -501,7 +549,11 @@ export default function App() {
                 actionQueue={state.action_queue}
                 closedJobs={state.closed_jobs}
                 queueFilter={queueFilter}
+                isLocalBackend={isLocalBackend}
+                scrapingPortal={scrapingPortal}
                 onChangeFilter={setQueueFilter}
+                onScrapePortals={handleScrapePortals}
+                onDraftAllOutreach={handleDraftAllOutreach}
                 onRunCmd={runCmd}
                 onCopy={copyText}
                 onOpenOutreachGmail={handleOpenOutreachGmail}

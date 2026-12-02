@@ -9,8 +9,22 @@ export interface ActionItem {
   url: string;
   pitch?: string;
   done?: boolean;
+  drafted?: boolean;
   completed_at?: string;
   follow_up_due?: string;
+}
+
+export interface CatchUpWave {
+  id: string;
+  time: string;
+  label: string;
+}
+
+export interface CatchUpState {
+  date: string;
+  completed: string[];
+  pending_browser_waves?: CatchUpWave[];
+  last_checked?: string;
 }
 
 export interface PostItem {
@@ -37,6 +51,7 @@ export interface DashboardState {
   followup_queue: ActionItem[];
   closed_jobs: ActionItem[];
   posts_queue: PostItem[];
+  catchup_state?: CatchUpState;
   updated_at: string;
 }
 

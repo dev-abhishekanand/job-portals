@@ -1,4 +1,5 @@
-import { CheckCircle2, Copy, ExternalLink, Mail, Terminal, XCircle } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, Copy, ExternalLink, Mail, RefreshCw, Terminal, XCircle } from "lucide-react";
 import { ATS_LINKS } from "../data/constants";
 import { ActionItem } from "../types";
 import { buildGoodFitAnswer, buildInterestAnswer, isGmailItem } from "../utils/jobHelpers";
@@ -7,7 +8,11 @@ interface QueuesTabProps {
   actionQueue: ActionItem[];
   closedJobs: ActionItem[];
   queueFilter: "gmail" | "outreach" | "apply" | "closed";
+  isLocalBackend: boolean;
+  scrapingPortal: string | null;
   onChangeFilter: (f: "gmail" | "outreach" | "apply" | "closed") => void;
+  onScrapePortals: (portal: string) => void;
+  onDraftAllOutreach: () => void;
   onRunCmd: (cmd: string) => void;
   onCopy: (text: string) => void;
   onOpenOutreachGmail: (item: ActionItem) => void;
@@ -19,17 +24,27 @@ export default function QueuesTab({
   actionQueue,
   closedJobs,
   queueFilter,
+  isLocalBackend,
+  scrapingPortal,
   onChangeFilter,
+  onScrapePortals,
+  onDraftAllOutreach,
   onRunCmd,
   onCopy,
   onOpenOutreachGmail,
   onMarkDone,
   onMarkNotAccepting,
 }: QueuesTabProps) {
+  const [portalFilter, setPortalFilter] = useState<string>("All");
+
   // [JS Array Method — .filter()] partitions the single `actionQueue` into focused sub-tabs
   const gmailItems = actionQueue.filter(isGmailItem);
   const outreachItems = actionQueue.filter((i) => i.type === "outreach");
-  const portalItems = actionQueue.filter((i) => i.type === "apply" && !isGmailItem(i));
+  const allPortalItems = actionQueue.filter((i) => i.type === "apply" && !isGmailItem(i));
+  const portalItems =
+    portalFilter === "All"
+      ? allPortalItems
+      : allPortalItems.filter((i) => i.portal.toLowerCase().includes(portalFilter.toLowerCase()));
 
   // [JS Chained Ternary] maps `queueFilter` union value to the corresponding array
   const activeQueueItems =
@@ -141,16 +156,70 @@ export default function QueuesTab({
       <div className="panel">
         <div className="section-head">
           <h2>Direct ATS &amp; Global Remote Boards</h2>
-          <button className="btn-ghost" onClick={() => onRunCmd("open_linkedin_settings")}>
-            <Terminal size={13} /> LinkedIn Resume Settings
-          </button>
+          <div className="actions">
+            <button
+              className="btn-primary"
+              disabled={Boolean(scrapingPortal)}
+              onClick={() => onScrapePortals("all")}
+            >
+              <RefreshCw size={13} /> {scrapingPortal ? `Fetching ${scrapingPortal}...` : "Fetch All Portals"}
+            </button>
+            <button className="btn-ghost" onClick={() => onRunCmd("open_linkedin_settings")}>
+              <Terminal size={13} /> LinkedIn Resume Settings
+            </button>
+          </div>
         </div>
         <div className="toolbar">
-          {ATS_LINKS.map((ats) => (
-            <a key={ats.label} className="btn btn-ghost" href={ats.url} target="_blank" rel="noreferrer">
-              <ExternalLink size={13} /> {ats.label}
-            </a>
-          ))}
+          <button
+            className={`btn-ghost ${portalFilter === "All" ? "active" : ""}`}
+            onClick={() => {
+              setPortalFilter("All");
+              onChangeFilter("apply");
+            }}
+          >
+            All Portals ({allPortalItems.length})
+          </button>
+          {ATS_LINKS.map((ats) => {
+            const count = actionQueue.filter((i) =>
+              i.portal.toLowerCase().includes(ats.match.toLowerCase())
+            ).length;
+            const isSelected = portalFilter === ats.match;
+            return (
+              <div key={ats.label} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <button
+                  className={`btn-ghost ${isSelected ? "active" : ""}`}
+                  onClick={() => {
+                    setPortalFilter(ats.match);
+                    onChangeFilter("apply");
+                  }}
+                  title={`Filter queue to ${ats.label}`}
+                >
+                  {ats.label} ({count})
+                </button>
+                {isLocalBackend && ats.key && (
+                  <button
+                    className="btn-ghost"
+                    style={{ padding: "5px 7px" }}
+                    disabled={Boolean(scrapingPortal)}
+                    onClick={() => onScrapePortals(ats.key)}
+                    title={`Scrape fresh ${ats.label} jobs`}
+                  >
+                    <RefreshCw size={11} />
+                  </button>
+                )}
+                <a
+                  className="btn btn-ghost"
+                  style={{ padding: "5px 7px" }}
+                  href={ats.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`Open ${ats.label} in new tab`}
+                >
+                  <ExternalLink size={11} />
+                </a>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -172,7 +241,7 @@ export default function QueuesTab({
             className={`btn-ghost ${queueFilter === "apply" ? "active" : ""}`}
             onClick={() => onChangeFilter("apply")}
           >
-            Portals &amp; Links ({portalItems.length})
+            Portals &amp; Links ({allPortalItems.length})
           </button>
           <button
             className={`btn-ghost ${queueFilter === "closed" ? "active" : ""}`}
@@ -181,6 +250,11 @@ export default function QueuesTab({
             Not Accepting ({closedJobs.length})
           </button>
         </div>
+        {queueFilter === "outreach" && outreachItems.some((i) => i.email) && (
+          <button className="btn-amber" onClick={onDraftAllOutreach}>
+            <Mail size={13} /> Draft All Cold Emails
+          </button>
+        )}
       </div>
 
       <div className="grid">

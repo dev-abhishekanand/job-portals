@@ -147,24 +147,64 @@ export const FALLBACK_URLS: Record<string, string> = {
 
 export const ATS_LINKS = [
   {
+    key: "greenhouse",
+    match: "Greenhouse",
     label: "Greenhouse (India)",
     url: "https://www.google.com/search?q=site:boards.greenhouse.io+%22React%22+(%22India%22+OR+%22Bengaluru%22+OR+%22Remote%22)",
   },
   {
+    key: "lever",
+    match: "Lever",
     label: "Lever (India)",
     url: "https://www.google.com/search?q=site:jobs.lever.co+%22Frontend%22+%22React%22+(%22India%22+OR+%22Remote%22)",
   },
   {
+    key: "ashby",
+    match: "Ashby",
     label: "Ashby (React)",
     url: "https://www.google.com/search?q=site:jobs.ashbyhq.com+(%22React%22+OR+%22Next.js%22)+%22India%22",
   },
-  { label: "YC Startups", url: "https://www.workatastartup.com/jobs?query=React" },
-  { label: "Himalayas", url: "https://himalayas.app/jobs/react" },
-  { label: "RemoteOK", url: "https://remoteok.com/remote-react-jobs" },
-  { label: "Arc.dev", url: "https://arc.dev/remote-jobs/reactjs" },
   {
-    label: "5-Comment Loop",
-    url: "https://www.linkedin.com/search/results/content/?keywords=%22Frontend%22%20OR%20%22React%22%20%22hiring%22&datePosted=%22past-24h%22",
+    key: "yc",
+    match: "YC Startups",
+    label: "YC Startups",
+    url: "https://www.workatastartup.com/jobs?query=React",
+  },
+  {
+    key: "himalayas",
+    match: "Himalayas",
+    label: "Himalayas",
+    url: "https://himalayas.app/jobs/react",
+  },
+  {
+    key: "remoteok",
+    match: "RemoteOK",
+    label: "RemoteOK",
+    url: "https://remoteok.com/remote-react-jobs",
+  },
+  {
+    key: "arc",
+    match: "Arc.dev",
+    label: "Arc.dev / Remote",
+    url: "https://arc.dev/remote-jobs/reactjs",
+  },
+  {
+    key: "",
+    match: "Wellfound",
+    label: "Wellfound",
+    url: "https://wellfound.com/jobs",
+  },
+  {
+    key: "",
+    match: "Cutshort",
+    label: "Cutshort",
+    url: "https://cutshort.io/jobs/react-js-jobs",
+  },
+  {
+    key: "",
+    match: "Naukri",
+    label: "Naukri External",
+    url: "https://www.naukri.com/react-jobs",
   },
 ];
 

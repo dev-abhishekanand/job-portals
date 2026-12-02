@@ -64,7 +64,8 @@
     "url": "https://news.ycombinator.com/item",
     "pitch": "Location: Lahore, Pakistan (UTC+5) Remote: Yes, worldwide; comfortable overlapping with European and US East Coast hours Willing to relocate: Yes, to Germany, Ireland, UAE or the Netherlands",
     "done": false,
-    "email": "daniyal.khalid.1196@gmail.com"
+    "email": "daniyal.khalid.1196@gmail.com",
+    "drafted": true
   },
   {
     "id": "remote-react-2091136",
@@ -373,7 +374,8 @@
     "email": "bhavya.bs@eximietassoftware.com",
     "url": "https://www.linkedin.com/in/bhavya-bs-710216281",
     "pitch": "Hi Bhavya, saw your Front-End Engineer post at Eximietas. 3.5+ yrs in React.js, Redux, Webpack & Jest with 0-day notice. Would love to connect!",
-    "done": false
+    "done": false,
+    "drafted": true
   },
   {
     "id": "outreach-12",
@@ -385,7 +387,8 @@
     "email": "techrecruiter@senwellsys.com",
     "url": "https://www.linkedin.com/in/vaishnavi-datir-76270b306",
     "pitch": "Hi Vaishnavi, saw your MERN Stack Developer post. 3.5+ yrs in React, Node.js, Express & MongoDB with 0-day notice. Would love to connect!",
-    "done": false
+    "done": false,
+    "drafted": true
   },
   {
     "id": "outreach-13",
@@ -421,7 +424,8 @@
     "email": "mehreen@panthoris.com",
     "url": "https://www.linkedin.com/in/mehreen-zahoor",
     "pitch": "Hi Mehreen, saw your Frontend Developer post at Panthoris AI. 3.5+ yrs in React, Next.js, TypeScript, Jest & Playwright with 0-day notice. Let's connect!",
-    "done": false
+    "done": false,
+    "drafted": true
   },
   {
     "id": "gmail-ind-b61fb3139933e599",
