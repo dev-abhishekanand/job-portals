@@ -663,5 +663,60 @@
     "url": "https://in.indeed.com/viewjob?jk=1ea790fa2a696118",
     "pitch": "3.5+ yrs in React.js, Next.js & TypeScript. Immediate joiner (0 days notice).",
     "done": false
+  },
+  {
+    "id": "naukri-ext-20261202-1",
+    "type": "apply",
+    "portal": "Naukri • External",
+    "title": "Frontend Developer",
+    "company": "Vigous",
+    "location": "Chennai",
+    "url": "https://www.naukri.com/job-listings-frontend-developer-vigous-chennai-2-to-5-years-301126505635",
+    "pitch": "3.5+ yrs in React.js, Next.js & TypeScript (10K+ MAUs). Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "naukri-ext-20261202-2",
+    "type": "apply",
+    "portal": "Naukri • External",
+    "title": "Frontend Engineer (Vue.js / React)",
+    "company": "Sayyam Investments",
+    "location": "Bengaluru",
+    "url": "https://www.naukri.com/job-listings-frontend-engineer-vue-js-react-sayyam-investments-private-limited-bengaluru-1-to-3-years-301126503440",
+    "pitch": "3.5+ yrs in React.js, Next.js & TypeScript (10K+ MAUs). Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "naukri-ext-20261202-3",
+    "type": "apply",
+    "portal": "Naukri • External",
+    "title": "React / Next.js Developer",
+    "company": "Anvino Tech Software Solutions",
+    "location": "Remote",
+    "url": "https://www.naukri.com/job-listings-react-next-js-developer-anvino-tech-software-solutions-private-limited-remote-2-to-5-years-301126504563",
+    "pitch": "3.5+ yrs in React.js, Next.js & TypeScript (10K+ MAUs). Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "naukri-ext-20261202-4",
+    "type": "apply",
+    "portal": "Naukri • External",
+    "title": "Software Developer (MERN Stack)",
+    "company": "Mobilise",
+    "location": "Faridabad",
+    "url": "https://www.naukri.com/job-listings-software-developer-mern-stack-mobilise-faridabad-2-to-4-years-301126505678",
+    "pitch": "3.5+ yrs in React.js, Next.js & TypeScript (10K+ MAUs). Immediate joiner (0 days notice).",
+    "done": false
+  },
+  {
+    "id": "naukri-ext-20261202-5",
+    "type": "apply",
+    "portal": "Naukri • External",
+    "title": "MERN Developer",
+    "company": "Softieons Technologies",
+    "location": "Surat",
+    "url": "https://www.naukri.com/job-listings-mern-developer-softieons-technologies-surat-2-to-5-years-301126501392",
+    "pitch": "3.5+ yrs in React.js, Next.js & TypeScript (10K+ MAUs). Immediate joiner (0 days notice).",
+    "done": false
   }
 ]
