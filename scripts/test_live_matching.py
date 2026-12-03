@@ -24,6 +24,7 @@ from discovery.phenom import fetch_jobs as fetch_phenom_jobs
 from discovery.deduplicator import deduplicate_jobs
 from matching.scorer import calculate_job_score
 from matching.freshness import filter_fresh_jobs
+from matching.region import filter_jobs_by_region
 from tracking.store import JobTracker, DEFAULT_DB_PATH
 
 
@@ -124,6 +125,13 @@ def main():
     unique_jobs, stale_or_undated_count = filter_fresh_jobs(unique_jobs)
     print("\nFreshness filter: only postings published in the last 7 days are eligible.")
     print(f"Excluded as older than 7 days or missing a valid posting date: {stale_or_undated_count}")
+
+    country = profile.get("country") or "India"
+    unique_jobs, region_excluded_count = filter_jobs_by_region(
+        unique_jobs, country=country
+    )
+    print(f"\nRegion filter: only {country} / Indian-subcontinent or remote roles are eligible.")
+    print(f"Excluded as non-{country} locations: {region_excluded_count}")
     results = {"strong": [], "potential": [], "rejected": []}
     scored_items = []
 
@@ -184,6 +192,7 @@ def main():
     print(f"Total fetched:       {len(all_jobs)}")
     print(f"Fresh unique jobs:   {len(unique_jobs)}")
     print(f"Excluded by age/date:{stale_or_undated_count:5}")
+    print(f"Excluded by region:  {region_excluded_count:5}")
     print(f"Strong matches:      {len(results['strong'])}")
     print(f"Potential matches:   {len(results['potential'])}")
     print(f"Rejected jobs:       {len(results['rejected'])}")

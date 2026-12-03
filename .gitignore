@@ -8,6 +8,7 @@ __pycache__/
 .venv/
 venv/
 env/
+tests
 
 # Personal configuration and credentials
 .env
@@ -15,6 +16,7 @@ env/
 !.env.example
 config/profile.json
 config/applicant.json
+config/auto_apply.json
 config/gmail_credentials.json
 config/gmail_token.json
 credentials.json
@@ -44,3 +46,4 @@ data/*.sqlite
 data/*.sqlite3
 data/*.csv
 data/*_status.json
+data/browser_profiles/

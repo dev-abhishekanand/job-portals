@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
+from discovery.fingerprint import job_fingerprint
+
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "job_tracker.db"
 APPLICATION_STATUSES = (
@@ -92,6 +94,7 @@ class JobTracker:
 
                 CREATE TABLE IF NOT EXISTS jobs (
                     identity_key TEXT PRIMARY KEY,
+                    fingerprint TEXT,
                     source_id TEXT,
                     source TEXT,
                     company TEXT,
@@ -168,6 +171,7 @@ class JobTracker:
                 row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
             }
             for column, declaration in (
+                ("fingerprint", "TEXT"),
                 ("applied_via", "TEXT NOT NULL DEFAULT ''"),
                 ("application_id", "TEXT NOT NULL DEFAULT ''"),
                 ("recruiter", "TEXT NOT NULL DEFAULT ''"),
@@ -177,6 +181,61 @@ class JobTracker:
                     connection.execute(
                         f"ALTER TABLE jobs ADD COLUMN {column} {declaration}"
                     )
+
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_jobs_fingerprint "
+                "ON jobs(fingerprint)"
+            )
+
+            # Backfill fingerprints for rows saved before the column existed so
+            # applied-status propagation works on the existing history.
+            legacy_rows = connection.execute(
+                "SELECT identity_key, company, title, location FROM jobs "
+                "WHERE fingerprint IS NULL OR fingerprint = ''"
+            ).fetchall()
+            for row in legacy_rows:
+                fingerprint = job_fingerprint(dict(row))
+                if fingerprint:
+                    connection.execute(
+                        "UPDATE jobs SET fingerprint = ? WHERE identity_key = ?",
+                        (fingerprint, row["identity_key"]),
+                    )
+
+            # Existing databases may already contain an actioned job and a
+            # not-applied duplicate from another board.  Propagate the status
+            # so those duplicates leave the review queue.
+            applied_rows = connection.execute(
+                """
+                SELECT fingerprint, application_status, applied_at, source
+                FROM jobs
+                WHERE fingerprint IS NOT NULL
+                  AND application_status != 'not_applied'
+                ORDER BY CASE application_status
+                    WHEN 'offer' THEN 5
+                    WHEN 'interview' THEN 4
+                    WHEN 'assessment' THEN 3
+                    WHEN 'applied' THEN 2
+                    WHEN 'rejected' THEN 1
+                    WHEN 'withdrawn' THEN 1
+                    ELSE 0
+                END DESC
+                """
+            ).fetchall()
+            for row in applied_rows:
+                connection.execute(
+                    """
+                    UPDATE jobs SET
+                        application_status=?,
+                        applied_at=COALESCE(?, applied_at)
+                    WHERE fingerprint=?
+                      AND application_status='not_applied'
+                    """,
+                    (
+                        row["application_status"],
+                        row["applied_at"],
+                        row["fingerprint"],
+                    ),
+                )
 
             event_columns = {
                 row["name"] for row in connection.execute(
@@ -233,12 +292,35 @@ class JobTracker:
                     skipped_jobs += 1
                     continue
 
+                fingerprint = job_fingerprint(job)
+
                 existing = connection.execute(
                     "SELECT identity_key FROM jobs WHERE identity_key = ?",
                     (identity,),
                 ).fetchone()
 
+                # A repost can receive a new source id/URL.  Carry over an
+                # existing application status so it cannot return to the queue
+                # as a brand-new, not-applied job.
+                inherited = None
+                if existing is None and fingerprint:
+                    inherited = connection.execute(
+                        """
+                        SELECT application_status, applied_at, notes,
+                               applied_via, application_id, recruiter,
+                               resume_version
+                        FROM jobs
+                        WHERE fingerprint = ?
+                          AND application_status != 'not_applied'
+                        ORDER BY COALESCE(applied_at, '') DESC,
+                                 last_seen_at DESC
+                        LIMIT 1
+                        """,
+                        (fingerprint,),
+                    ).fetchone()
+
                 values = (
+                    fingerprint,
                     str(job.get("source_id") or ""),
                     str(job.get("source") or ""),
                     str(job.get("company") or ""),
@@ -262,24 +344,46 @@ class JobTracker:
                     connection.execute(
                         """
                         INSERT INTO jobs (
-                            identity_key, source_id, source, company, title,
-                            description, location, workplace_type, employment_type,
-                            min_experience, max_experience, job_url, published_at,
-                            match_status, score, matched_skills, rejection_reasons,
-                            match_reasons, first_seen_at, last_seen_at,
-                            last_seen_scan_id, scan_count
+                            identity_key, fingerprint, source_id, source, company,
+                            title, description, location, workplace_type,
+                            employment_type, min_experience, max_experience, job_url,
+                            published_at, match_status, score, matched_skills,
+                            rejection_reasons, match_reasons, first_seen_at,
+                            last_seen_at, last_seen_scan_id, scan_count
                         ) VALUES (
                             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                            ?, ?, ?, ?, 1
+                            ?, ?, ?, ?, ?, 1
                         )
                         """,
                         (identity, *values, started_at, completed_at, scan_id),
                     )
-                    new_jobs.append(item)
+                    if inherited is not None:
+                        connection.execute(
+                            """
+                            UPDATE jobs SET
+                                application_status=?, applied_at=?, notes=?,
+                                applied_via=?, application_id=?, recruiter=?,
+                                resume_version=?
+                            WHERE identity_key=?
+                            """,
+                            (
+                                inherited["application_status"],
+                                inherited["applied_at"],
+                                inherited["notes"],
+                                inherited["applied_via"],
+                                inherited["application_id"],
+                                inherited["recruiter"],
+                                inherited["resume_version"],
+                                identity,
+                            ),
+                        )
+                    else:
+                        new_jobs.append(item)
                 else:
                     connection.execute(
                         """
                         UPDATE jobs SET
+                            fingerprint=?,
                             source_id=?, source=?, company=?, title=?, description=?,
                             location=?, workplace_type=?, employment_type=?,
                             min_experience=?, max_experience=?, job_url=?, published_at=?,
@@ -438,6 +542,36 @@ class JobTracker:
                 f"UPDATE jobs SET {', '.join(updates)} WHERE identity_key = ?",
                 params,
             )
+
+            # Keep the same application status on reposts that share the
+            # company + title + location fingerprint.  Otherwise approving a
+            # Gmail confirmation or marking one URL as applied leaves another
+            # copy of the same role in the not-applied queue.
+            fingerprint = row["fingerprint"]
+            if not fingerprint:
+                fingerprint = job_fingerprint(dict(row))
+                if fingerprint:
+                    connection.execute(
+                        "UPDATE jobs SET fingerprint = ? WHERE identity_key = ?",
+                        (fingerprint, row["identity_key"]),
+                    )
+            if fingerprint:
+                connection.execute(
+                    """
+                    UPDATE jobs SET
+                        application_status=?,
+                        applied_at=COALESCE(?, applied_at)
+                    WHERE fingerprint=?
+                      AND identity_key != ?
+                    """,
+                    (
+                        status,
+                        applied_at,
+                        fingerprint,
+                        row["identity_key"],
+                    ),
+                )
+
             connection.execute(
                 """INSERT INTO application_events (
                     event_id, identity_key, status, changed_at, applied_at,
@@ -569,7 +703,9 @@ class JobTracker:
             rows = connection.execute(
                 """
                 SELECT * FROM jobs
-                WHERE first_seen_at >= ? AND match_status IN ('strong', 'potential')
+                WHERE first_seen_at >= ?
+                  AND match_status IN ('strong', 'potential')
+                  AND application_status = 'not_applied'
                 ORDER BY score DESC, first_seen_at DESC
                 """,
                 (cutoff,),

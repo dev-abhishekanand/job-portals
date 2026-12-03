@@ -1,0 +1,63 @@
+{
+  "dry_run": true,
+  "automation_db": "data/automation.db",
+  "tracker_db": "data/job_tracker.db",
+  "applicant": "config/applicant.json",
+  "matching_profile": "config/profile.json",
+  "schedule": {
+    "naukri": {
+      "morning": "09:00",
+      "afternoon": "13:00",
+      "evening": "18:00"
+    },
+    "linkedin": {
+      "morning": "10:00",
+      "afternoon": "14:00",
+      "evening": "19:00"
+    },
+    "post": "21:00"
+  },
+  "naukri": {
+    "enabled": true,
+    "daily_limit": 50,
+    "slots": {
+      "morning": 30,
+      "afternoon": 10,
+      "evening": 10
+    },
+    "keywords": [],
+    "locations": [],
+    "max_posted_age_days": 7,
+    "require_known_age": false,
+    "require_title_match": true,
+    "delay_seconds": 3,
+    "max_searches": 8,
+    "user_data_dir": "data/browser_profiles/naukri"
+  },
+  "linkedin": {
+    "enabled": true,
+    "daily_limit": 20,
+    "slots": {
+      "morning": 8,
+      "afternoon": 8,
+      "evening": 4
+    },
+    "keywords": [],
+    "locations": [],
+    "easy_apply_only": true,
+    "max_posted_age_days": 3,
+    "min_posted_age_days": 1,
+    "require_known_age": true,
+    "require_title_match": true,
+    "delay_seconds": 4,
+    "max_searches": 8,
+    "user_data_dir": "data/browser_profiles/linkedin"
+  },
+  "posting": {
+    "enabled": true,
+    "topics": [],
+    "hashtags": [],
+    "cooldown_days": 7,
+    "user_data_dir": "data/browser_profiles/linkedin"
+  }
+}

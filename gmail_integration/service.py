@@ -92,7 +92,9 @@ def sync_gmail(tracker, store, initial_days=90, max_messages=500):
     last_sync = store.get_state("last_sync_epoch", "")
     query = f"after:{int(last_sync) - 86400}" if last_sync else f"newer_than:{int(initial_days)}d"
     query += " {subject:application subject:interview subject:assessment subject:offer subject:recruiter subject:position subject:application-update}"
-    jobs = tracker.list_jobs(limit=5000)
+    # Match against the complete tracker; a confirmation for an older job is
+    # often outside the top 5,000 by score.
+    jobs = tracker.list_jobs(limit=1_000_000)
     page_token, processed = None, 0
     pending_before = store.counts()["pending"]
     newest_epoch = int(last_sync or 0)

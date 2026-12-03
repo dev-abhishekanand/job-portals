@@ -1,5 +1,11 @@
 # Company-portal application assistant
 
+> For the separate opt-in Naukri/LinkedIn auto-apply and daily-post workflow,
+> see [AUTO_APPLY.md](AUTO_APPLY.md). That workflow uses a persistent login
+> profile, submits only with an explicit `--apply`, and keeps the conservative
+> assistant below unchanged.
+
+
 The scanner continues to discover jobs from the configured company ATS boards. Use the original `job_url` from a shortlisted result to launch a local, visible browser session:
 
 ```cmd

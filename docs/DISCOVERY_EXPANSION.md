@@ -52,6 +52,39 @@ python scripts\\test_live_matching.py
 
 The scanner only uses active registry rows and preserves original employer application URLs. Failed boards are reported individually. Do not interpret a zero-job result as proof that the company has no jobs unless its board verification succeeded.
 
+### India / subcontinent region gate
+
+Every fetched job passes through `matching/region.py` before it is scored or
+saved. A role is kept only when its location is:
+
+- India, an Indian city/state, or the Indian subcontinent, or
+- an unrestricted remote role (for example `Remote`, `Remote - Worldwide`).
+
+Remote roles tied to another country (`Remote, United States`,
+`Remote - Toronto`) and non-remote foreign locations (`Berlin, Germany`,
+`Morocco`, `Toronto, Canada`) are excluded, even when an ATS board is marked
+`India` in `config/companies.csv`.
+
+Empty locations are kept by default because some boards omit a location, but
+the dashboard and shortlist re-apply the same gate so previously saved foreign
+rows are hidden too. To permanently remove old non-India rows:
+
+```cmd
+python scripts\prune_non_india_jobs.py
+python scripts\prune_non_india_jobs.py --apply
+```
+
+### Applied status across reposts
+
+Jobs are matched by canonical URL/source id and by a normalized
+company + title + primary-location fingerprint. When a role is applied to,
+the same fingerprint (including a same-board repost with a new source id or
+another board's copy) inherits that status, so it does not reappear as a new
+not-applied job. The scanner also skips reporting such inherited rows as newly
+discovered. Existing databases are migrated and cross-copy statuses are
+propagated on startup. Click-tracking query parameters are stripped from URLs
+before identity comparison.
+
 
 ## Employer-owned custom career sites
 

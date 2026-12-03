@@ -18,6 +18,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from tracking.store import APPLICATION_STATUSES, JobTracker
 from matching.shortlist import build_daily_shortlist
+from matching.region import is_job_in_region
 from scripts.scan_monitor import read_scan_log_tail, read_scan_status, scan_is_active
 from gmail_integration.store import GmailStore
 from gmail_integration.service import gmail_is_connected, sync_gmail
@@ -75,12 +76,25 @@ def render_gmail_panel(tracker, token):
 
 def render_page(tracker, token, search="", status="not_applied", match="all", page_number=1):
     dashboard = tracker.application_dashboard()
-    all_jobs = tracker.list_jobs(limit=5000)
+    profile = load_matching_profile()
+    country = profile.get("country") or "India"
+    # Keep the India-first promise even for rows saved by older scanner
+    # versions before the region gate existed.
+    all_jobs = [
+        job for job in tracker.list_jobs(limit=5000)
+        if is_job_in_region(job, country=country)
+    ]
     jobs = all_jobs
     recent_scans = tracker.recent_scan_runs(5)
     follow_ups = tracker.upcoming_follow_ups(14)
     applied_jobs = tracker.list_applications(limit=100)
-    new_matches = tracker.new_matches(1)
+    new_matches = {
+        key: [
+            job for job in items
+            if is_job_in_region(job, country=country)
+        ]
+        for key, items in tracker.new_matches(1).items()
+    }
     scan_status = read_scan_status()
     scan_log = read_scan_log_tail()
     scan_running = scan_is_active(scan_status)
@@ -103,7 +117,7 @@ def render_page(tracker, token, search="", status="not_applied", match="all", pa
                                   ("company", "title", "location", "notes")).casefold()
         ]
 
-    daily_shortlist = build_daily_shortlist(jobs, load_matching_profile(), limit=10)
+    daily_shortlist = build_daily_shortlist(jobs, profile, limit=10)
 
     # Render a small page at a time. The full filtered set remains searchable,
     # but application history is fetched only for the visible rows.

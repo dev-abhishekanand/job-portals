@@ -7,6 +7,9 @@ RULES = (
     ("assessment", "assessment", ("coding assessment", "coding challenge", "online assessment", "technical assessment", "take-home assignment", "take home assignment", "hackerrank", "codility", "test link", "complete the assessment")),
     ("rejection", "rejected", ("we regret to inform", "not moving forward", "not be moving forward", "decided to move forward with other", "unsuccessful in your application", "will not be proceeding", "position has been filled")),
     ("application_confirmation", "applied", ("application received", "successfully applied", "thank you for applying", "application confirmation", "received your application", "application has been submitted", "your application for")),
+    # Sent emails (for example "resume sent via Gmail") also count as an
+    # application, not only inbound confirmations.
+    ("application_sent", "applied", ("please find my resume", "please find attached my resume", "attached is my resume", "attached my resume", "resume attached", "sharing my resume", "sending my resume", "find attached my resume", "my resume is attached")),
     ("offer", "offer", ("offer of employment", "pleased to offer you", "employment offer", "job offer")),
 )
 

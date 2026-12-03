@@ -4,6 +4,7 @@ import json
 from datetime import date
 
 from matching.freshness import is_job_fresh, parse_publication_date
+from matching.region import is_job_in_region
 
 
 FRONTEND_TERMS = (
@@ -84,6 +85,9 @@ def build_daily_shortlist(jobs, profile=None, limit=12, today=None):
             continue
         # A first-seen timestamp is not proof of when the employer posted it.
         if not is_job_fresh(job, today=today):
+            continue
+        # Never surface a role that is explicitly tied to another country.
+        if not is_job_in_region(job, country=profile.get("country") or "India"):
             continue
 
         title_points, title_reason = _title_points(job.get("title"), target_roles)
