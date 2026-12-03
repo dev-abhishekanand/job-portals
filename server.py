@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.parse
@@ -11,6 +12,12 @@ from datetime import datetime, timedelta
 
 PORT = 3847
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if sys.stdout is None or sys.stderr is None:
+    _log_file = open(os.path.join(BASE_DIR, "server.log"), "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _log_file
+    if sys.stderr is None:
+        sys.stderr = _log_file
 DIST_DIR = os.path.join(BASE_DIR, "dist")
 _CATCHUP_STATE = {"running": False, "last_result": None}
 
@@ -299,8 +306,6 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    import sys
-
     def _startup_catchup():
         _CATCHUP_STATE["running"] = True
         try:
