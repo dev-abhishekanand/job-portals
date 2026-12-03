@@ -12,13 +12,16 @@ from datetime import datetime, timedelta
 PORT = 3847
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DIST_DIR = os.path.join(BASE_DIR, "dist")
+_CATCHUP_STATE = {"running": False, "last_result": None}
 
 ALLOWED_COMMANDS = {
     "git_sync": 'git add -A && git commit -m "Update daily job tracker, follow-ups & action queue" && git push',
     "gmail_sync": "python sync_gmail_alerts.py",
+    "run_catchup": "python daily_runner.py --force",
     "open_naukri": 'start "" "https://www.naukri.com/mnjuser/profile"',
     "open_linkedin_posts": 'start "" "https://www.linkedin.com/search/results/content/?keywords=React%20%22Immediate%20Joiner%22&datePosted=%22past-week%22"',
     "open_linkedin_settings": 'start "" "https://www.linkedin.com/jobs/application-settings/"',
+    "open_overdue_portals": 'start "" "https://www.naukri.com/react-jobs?experience=3&jobAge=3" && start "" "https://www.linkedin.com/jobs/search/?keywords=React%20Developer&f_TPR=r86400&f_AL=true" && start "" "https://www.hirist.tech/k/reactjs-jobs" && start "" "https://cutshort.io/jobs/react-js-jobs"',
 }
 
 
@@ -116,6 +119,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 "closed_jobs": read_json("closed_jobs.json", []),
                 "posts_queue": read_json("posts_queue.json", []),
                 "catchup_state": read_json("last_run_state.json", {"date": "", "completed": [], "pending_browser_waves": []}),
+                "catchup_running": _CATCHUP_STATE["running"],
+                "catchup_last_result": _CATCHUP_STATE["last_result"],
                 "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             }
             return self._send_json(200, state)
@@ -255,9 +260,21 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._send_json(200, {"ok": True, **summary})
 
         if parsed.path == "/api/catchup":
-            import daily_runner
-            result = daily_runner.main()
-            return self._send_json(200, result)
+            if _CATCHUP_STATE["running"]:
+                return self._send_json(200, {"ok": True, "started": False, "running": True})
+
+            def _run_bg():
+                _CATCHUP_STATE["running"] = True
+                try:
+                    import daily_runner
+                    _CATCHUP_STATE["last_result"] = daily_runner.main(force=True)
+                except Exception as e:
+                    _CATCHUP_STATE["last_result"] = {"ok": False, "error": str(e)}
+                finally:
+                    _CATCHUP_STATE["running"] = False
+
+            threading.Thread(target=_run_bg, daemon=True).start()
+            return self._send_json(200, {"ok": True, "started": True, "running": True})
 
         if parsed.path == "/api/draft/all":
             import daily_runner
@@ -282,14 +299,26 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    import sys
+
     def _startup_catchup():
+        _CATCHUP_STATE["running"] = True
         try:
             import daily_runner
-            daily_runner.main()
+            _CATCHUP_STATE["last_result"] = daily_runner.main()
         except Exception as e:
             print(f"[Startup Catch-Up] {e}")
+        finally:
+            _CATCHUP_STATE["running"] = False
 
     threading.Thread(target=_startup_catchup, daemon=True).start()
-    print(f"Daily Action Dashboard running at http://localhost:{PORT}")
-    webbrowser.open(f"http://localhost:{PORT}")
-    http.server.ThreadingHTTPServer(("127.0.0.1", PORT), DashboardHandler).serve_forever()
+    try:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), DashboardHandler)
+        print(f"Daily Action Dashboard running at http://localhost:{PORT}")
+        if "--no-open" not in sys.argv:
+            webbrowser.open(f"http://localhost:{PORT}")
+        server.serve_forever()
+    except OSError:
+        print(f"Dashboard server is already running on http://localhost:{PORT}")
+        if "--no-open" not in sys.argv:
+            webbrowser.open(f"http://localhost:{PORT}")

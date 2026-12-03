@@ -217,13 +217,43 @@ export default function App() {
     loadState();
   }, []);
 
+  const probeLocalBackend = async (): Promise<boolean> => {
+    try {
+      const res = await fetch("http://127.0.0.1:3847/api/state");
+      if (res.ok) {
+        const data: DashboardState = await res.json();
+        setIsLocalBackend(true);
+        setState(data);
+        return true;
+      }
+    } catch {
+      // not running yet
+    }
+    return false;
+  };
+
+  const ensureLocalBackend = async (): Promise<boolean> => {
+    if (isLocalBackend || (await probeLocalBackend())) return true;
+    notify("Launching local server (careeros://start)...");
+    window.location.href = "careeros://start";
+    for (let i = 0; i < 6; i++) {
+      await new Promise((r) => setTimeout(r, 850));
+      if (await probeLocalBackend()) {
+        notify("Connected to Local Backend!");
+        return true;
+      }
+    }
+    notify("Run `careeros` in Win+R (or start_dashboard.bat) once to start local server.");
+    return false;
+  };
+
   const copyText = async (text: string) => {
     await navigator.clipboard.writeText(text);
     notify("Copied to clipboard!");
   };
 
   const runCmd = async (command: string) => {
-    if (isLocalBackend) {
+    if (await ensureLocalBackend()) {
       const res = await fetch(`${LOCAL_API_BASE}/api/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -235,9 +265,7 @@ export default function App() {
     }
     if (FALLBACK_URLS[command]) {
       window.open(FALLBACK_URLS[command], "_blank", "noopener,noreferrer");
-      return;
     }
-    notify("Double-click start_dashboard.bat once on your PC so GitHub Pages can run CMD commands!");
   };
 
   const toggleRoutine = (id: string) => {
@@ -283,10 +311,7 @@ export default function App() {
   };
 
   const handleScrapePortals = async (portal: string) => {
-    if (!isLocalBackend) {
-      notify("Start local backend (start_dashboard.bat) to live-scrape portals!");
-      return;
-    }
+    if (!(await ensureLocalBackend())) return;
     setScrapingPortal(portal);
     try {
       const res = await fetch(`${LOCAL_API_BASE}/api/scrape`, {
@@ -305,10 +330,7 @@ export default function App() {
   };
 
   const handleDraftAllOutreach = async () => {
-    if (!isLocalBackend) {
-      notify("Start local backend (start_dashboard.bat) to batch-create Gmail drafts with PDF!");
-      return;
-    }
+    if (!(await ensureLocalBackend())) return;
     const res = await fetch(`${LOCAL_API_BASE}/api/draft/all`, { method: "POST" });
     const data = await res.json();
     notify(`Created ${data.drafted || 0} Gmail draft(s) with Resume attached!`);
@@ -316,15 +338,22 @@ export default function App() {
   };
 
   const handleRunCatchup = async () => {
-    if (!isLocalBackend) {
-      notify("Run run_catchup.bat or start_dashboard.bat on your PC for local catch-up!");
-      return;
-    }
+    if (!(await ensureLocalBackend())) return;
     notify("Running catch-up sync (Gmail + 7-Board Scraper + Outreach Drafts)...");
-    const res = await fetch(`${LOCAL_API_BASE}/api/catchup`, { method: "POST" });
-    const data = await res.json();
-    notify(`Catch-up complete! Drafted ${data.drafted || 0} outreach email(s).`);
-    await loadState();
+    await fetch(`${LOCAL_API_BASE}/api/catchup`, { method: "POST" });
+    setState((prev) => ({ ...prev, catchup_running: true }));
+    for (let i = 0; i < 25; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const res = await fetch(`${LOCAL_API_BASE}/api/state`);
+      if (!res.ok) break;
+      const data: DashboardState = await res.json();
+      setState(data);
+      if (!data.catchup_running) {
+        const drafted = data.catchup_last_result?.drafted || 0;
+        notify(`Catch-up complete! Drafted ${drafted} outreach email(s).`);
+        return;
+      }
+    }
   };
 
   const handleOpenOutreachGmail = async (item: ActionItem) => {
@@ -485,6 +514,7 @@ export default function App() {
         prepDoneCount={prepDone.length}
         isLocalBackend={isLocalBackend}
         updatedAt={state.updated_at}
+        onStartLocal={() => void ensureLocalBackend()}
       />
 
       <main className="main">
@@ -535,7 +565,9 @@ export default function App() {
                 existingUrls={existingUrls}
                 isLocalBackend={isLocalBackend}
                 catchupState={state.catchup_state}
+                catchupRunning={state.catchup_running}
                 onRunCatchup={handleRunCatchup}
+                onRunCmd={runCmd}
                 onToggleRoutine={toggleRoutine}
                 onResetRoutine={resetRoutine}
                 onToggleTodo={toggleTodo}

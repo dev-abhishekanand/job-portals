@@ -12,6 +12,7 @@ interface SidebarProps {
   prepDoneCount: number;
   isLocalBackend: boolean;
   updatedAt: string;
+  onStartLocal: () => void;
 }
 
 export function Sidebar({
@@ -25,6 +26,7 @@ export function Sidebar({
   prepDoneCount,
   isLocalBackend,
   updatedAt,
+  onStartLocal,
 }: SidebarProps) {
   return (
     <aside className="sidebar">
@@ -94,6 +96,15 @@ export function Sidebar({
 
       <div className="sidebar-footer">
         <div>Mode: {isLocalBackend ? "Local (CMD Ready)" : updatedAt}</div>
+        {!isLocalBackend && (
+          <button
+            className="btn-primary"
+            style={{ width: "100%", justifyContent: "center", margin: "6px 0" }}
+            onClick={onStartLocal}
+          >
+            Start Local Server
+          </button>
+        )}
         <a href="https://dev-abhishekanand.github.io/" target="_blank" rel="noreferrer">
           Public Portfolio &rarr;
         </a>

@@ -1,16 +1,14 @@
 {
-  "date": "2026-12-02",
+  "date": "2026-12-03",
   "completed": [
-    "gmail_0800",
-    "naukri_0830",
-    "gmail_1400"
+    "gmail_0800"
   ],
   "pending_browser_waves": [
     {
-      "id": "naukri_1400",
-      "time": "14:00",
-      "label": "Wave 2: Naukri (10) + Direct Outreach"
+      "id": "naukri_0830",
+      "time": "08:30",
+      "label": "Wave 1: Naukri (30) + LinkedIn + Hirist + Cutshort"
     }
   ],
-  "last_checked": "2026-12-02 16:12"
+  "last_checked": "2026-12-03 09:44"
 }

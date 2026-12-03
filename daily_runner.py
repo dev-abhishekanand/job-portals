@@ -94,7 +94,7 @@ def draft_pending_outreach(max_drafts=5):
     return drafted_count
 
 
-def main():
+def main(force=False):
     now = datetime.now()
     today = now.strftime("%Y-%m-%d")
     current_hhmm = now.strftime("%H:%M")
@@ -106,12 +106,12 @@ def main():
     overdue = [
         slot
         for slot in SCHEDULE_SLOTS
-        if slot["time"] <= current_hhmm and slot["id"] not in state["completed"]
+        if slot["time"] <= current_hhmm and (force or slot["id"] not in state["completed"])
     ]
 
     if not overdue:
         print(f"[{now.strftime('%H:%M')}] All scheduled tasks up to {current_hhmm} are already completed for {today}.")
-        return {"ok": True, "overdue": [], "drafted": 0}
+        return {"ok": True, "overdue": [], "pending_waves": state.get("pending_browser_waves", []), "drafted": 0}
 
     print(f"[{now.strftime('%H:%M')}] Found {len(overdue)} overdue task(s) for {today}:")
     ran_sync = False
@@ -126,7 +126,8 @@ def main():
                 run_scrape("all")
                 drafted = draft_pending_outreach()
                 ran_sync = True
-            state["completed"].append(slot["id"])
+            if slot["id"] not in state["completed"]:
+                state["completed"].append(slot["id"])
         elif slot["kind"] == "portal":
             pending_waves.append({"id": slot["id"], "time": slot["time"], "label": slot["label"]})
 
@@ -138,4 +139,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(force="--force" in sys.argv)

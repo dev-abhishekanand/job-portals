@@ -14,7 +14,9 @@ interface OverviewTabProps {
   existingUrls: Set<string>;
   isLocalBackend: boolean;
   catchupState?: CatchUpState;
+  catchupRunning?: boolean;
   onRunCatchup: () => void;
+  onRunCmd: (cmd: string) => void;
   onToggleRoutine: (id: string) => void;
   onResetRoutine: () => void;
   onToggleTodo: (id: string) => void;
@@ -33,7 +35,9 @@ export default function OverviewTab({
   existingUrls,
   isLocalBackend,
   catchupState,
+  catchupRunning,
   onRunCatchup,
+  onRunCmd,
   onToggleRoutine,
   onResetRoutine,
   onToggleTodo,
@@ -129,16 +133,23 @@ export default function OverviewTab({
       <div className="panel">
         <div className="section-head">
           <h2>Auto Catch-Up &amp; Missed Wave Runner</h2>
-          <button className="btn-primary" onClick={onRunCatchup}>
-            <RefreshCw size={13} /> Run Catch-Up Now
-          </button>
+          <div className="actions">
+            {catchupState?.pending_browser_waves && catchupState.pending_browser_waves.length > 0 && (
+              <button className="btn-amber" onClick={() => onRunCmd("open_overdue_portals")}>
+                <ExternalLink size={13} /> Open Overdue Portals
+              </button>
+            )}
+            <button className="btn-primary" disabled={Boolean(catchupRunning)} onClick={onRunCatchup}>
+              <RefreshCw size={13} /> {catchupRunning ? "Running Catch-Up..." : "Run Catch-Up Now"}
+            </button>
+          </div>
         </div>
         <div className="sub">
           {catchupState?.pending_browser_waves && catchupState.pending_browser_waves.length > 0
-            ? `Overdue browser waves detected: ${catchupState.pending_browser_waves
+            ? `Overdue browser waves: ${catchupState.pending_browser_waves
                 .map((w) => `${w.time} (${w.label})`)
-                .join(" • ")}. Gmail alerts, 7-board scraping & cold-email drafts run automatically on startup or click.`
-            : `Last catch-up check: ${catchupState?.last_checked || "Ready"} • Runs automatically when start_dashboard.bat or Windows Startup launches.`}
+                .join(" • ")}. Click "Run Catch-Up Now" for Gmail sync, 7-board scraping & cold-email drafts, or "Open Overdue Portals" to apply.`
+            : `Last catch-up check: ${catchupState?.last_checked || "Ready"} • Runs automatically on startup or click.`}
         </div>
       </div>
 

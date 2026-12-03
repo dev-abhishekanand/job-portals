@@ -52,6 +52,8 @@ export interface DashboardState {
   closed_jobs: ActionItem[];
   posts_queue: PostItem[];
   catchup_state?: CatchUpState;
+  catchup_running?: boolean;
+  catchup_last_result?: { ok?: boolean; drafted?: number; pending_waves?: CatchUpWave[] } | null;
   updated_at: string;
 }
 
