@@ -17,6 +17,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from tracking.store import APPLICATION_STATUSES, JobTracker
+from tracking.reports import build_weekly_report, render_markdown
+from tracking.scan_health import evaluate_scan_health, format_health_line
 from matching.shortlist import build_daily_shortlist
 from matching.region import is_job_in_region
 from scripts.scan_monitor import read_scan_log_tail, read_scan_status, scan_is_active
@@ -86,6 +88,12 @@ def render_page(tracker, token, search="", status="not_applied", match="all", pa
     ]
     jobs = all_jobs
     recent_scans = tracker.recent_scan_runs(5)
+    scan_health = evaluate_scan_health(
+        tracker.recent_scan_runs(10),
+        failures=tracker.recent_scan_failures(50),
+    )
+    weekly_report = build_weekly_report(tracker)
+    outreach_due = tracker.due_outreach(days=7)
     follow_ups = tracker.upcoming_follow_ups(14)
     applied_jobs = tracker.list_applications(limit=100)
     new_matches = {
@@ -252,6 +260,86 @@ def render_page(tracker, token, search="", status="not_applied", match="all", pa
         f'<button type="submit" class="secondary">Prepare application</button></form></div></article>'
         for item in daily_shortlist
     ) or '<p class="notice">No un-applied strong or potential matches yet. Run the scanner or add jobs manually.</p>'
+
+    health_state = str(scan_health.get("state") or "idle")
+    health_banner = (
+        f'<section class="health-banner health-{esc(health_state)}">'
+        f'<div><b>Scan health: {esc(health_state.title())}</b>'
+        f'<p>{esc(scan_health.get("message") or "")}</p></div>'
+        f'<small>{esc(scan_health.get("recommendation") or "")}</small></section>'
+    )
+
+    failing_rows = "".join(
+        f'<li><b>{esc(item["company"])}</b> · {item["count"]} failure(s)'
+        f'<small>{esc(item.get("last_error") or "No error detail")}</small></li>'
+        for item in (scan_health.get("top_failing_companies") or [])[:5]
+    ) or '<li>No company fetch failures recorded.</li>'
+    last_good_label = (
+        f'{scan_health["age_hours"]:g}h ago'
+        if scan_health.get("age_hours") is not None else "Never"
+    )
+    scan_health_panel = f"""
+<section class="panel scan-health-panel">
+<h2>Scan health</h2>
+<p class="notice">{esc(format_health_line(scan_health))}</p>
+<div class="mini-stats">
+  <div><span>Usable runs</span><b>{scan_health.get("good_runs", 0)}/{scan_health.get("total_runs", 0)}</b></div>
+  <div><span>Success rate</span><b>{scan_health.get("success_rate", 0):.0%}</b></div>
+  <div><span>Empty in a row</span><b>{scan_health.get("consecutive_empty_runs", 0)}</b></div>
+  <div><span>Last good scan</span><b>{esc(last_good_label)}</b></div>
+</div>
+<ul class="failing-list">{failing_rows}</ul>
+<p class="notice">Unhealthy scans also append to <code>logs/scan_alerts.log</code>. Run <code>python scripts\\check_scan_health.py</code> from Task Scheduler for an external check.</p>
+</section>
+"""
+
+    outreach_rows = "".join(
+        f'<tr><td><b>{esc(item.get("company"))}</b><small>{esc(item.get("title"))}</small>'
+        f'<small>{esc(item.get("job_url"))}</small></td>'
+        f'<td>{esc(item.get("contact_name") or "Unnamed contact")}'
+        f'<small>{esc(item.get("contact_role") or "Role unknown")} · {esc(item.get("channel"))}</small></td>'
+        f'<td><span class="pill">{esc(str(item.get("stage") or "").replace("_", " ").title())}</span></td>'
+        f'<td>{esc(item.get("next_follow_up") or "—")}</td>'
+        f'<td><form method="post" action="/outreach-sent">'
+        f'<input type="hidden" name="token" value="{esc(token)}">'
+        f'<input type="hidden" name="outreach_id" value="{esc(item.get("outreach_id"))}">'
+        f'<button type="submit" class="secondary">Mark sent</button></form></td></tr>'
+        for item in outreach_due
+    )
+    outreach_panel = f"""
+<section class="panel outreach-panel">
+<h2>Outreach &amp; referral cadence</h2>
+<p class="notice">Active threads due in the next 7 days: <b>{len(outreach_due)}</b>. Generate messages with <code>python scripts\\outreach.py --url &lt;job-url&gt; --save</code>. The dashboard never sends anything.</p>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Contact</th><th>Next stage</th><th>Due</th><th>Action</th></tr></thead>
+<tbody>{outreach_rows or '<tr><td colspan="5" class="empty">No outreach due. Create a referral thread from the command line, then it appears here.</td></tr>'}</tbody></table></div>
+</section>
+"""
+
+    def _pct(value):
+        return "n/a" if value is None else f"{value:.0%}"
+
+    recommendation_items = "".join(
+        f"<li>{esc(item)}</li>"
+        for item in weekly_report.get("recommendations", [])
+    )
+    weekly_panel = f"""
+<section class="panel weekly-panel">
+<h2>This week's funnel</h2>
+<p class="notice">{esc(weekly_report["window"]["start"])} to {esc(weekly_report["window"]["end"])} · decision summary, not a guarantee of outcomes.</p>
+<div class="mini-stats">
+  <div><span>Applications</span><b>{weekly_report["applications"]}</b></div>
+  <div><span>Responses</span><b>{weekly_report["responses_received"]}</b></div>
+  <div><span>Interviews</span><b>{weekly_report["interviews"]}</b></div>
+  <div><span>Offers</span><b>{weekly_report["offers"]}</b></div>
+  <div><span>Response rate</span><b>{_pct(weekly_report["response_rate"])}</b></div>
+  <div><span>Outreach sent</span><b>{weekly_report["outreach_sent"]}</b></div>
+  <div><span>Follow-ups due</span><b>{weekly_report["follow_ups_due"]}</b></div>
+</div>
+<h3>Recommended next actions</h3>
+<ul class="recommendations">{recommendation_items}</ul>
+<a class="button" href="/weekly-report">Download Markdown report</a>
+</section>
+"""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">{'<meta http-equiv="refresh" content="8">' if scan_running else ''}<title>My Job Tracker</title>
@@ -277,6 +365,14 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 .empty{{text-align:center;padding:32px;color:var(--muted)}}.pagination{{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px;background:white;border:1px solid var(--line);border-top:0;color:var(--muted);font-size:12px}}.lower{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}}
 .panel h2{{margin:0 0 12px;font-size:17px}}.add-form{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}.add-form .wide{{grid-column:1/-1}}
 .notice{{color:var(--muted);font-size:12px;margin:14px 0}}
+.health-banner{{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:18px 0;padding:16px 18px;border-radius:12px;border:1px solid var(--line);background:#fff}}
+.health-banner b{{font-size:16px}}.health-banner p{{margin:4px 0 0;color:var(--muted);font-size:13px}}.health-banner small{{color:var(--muted);max-width:520px;font-size:12px}}
+.health-healthy{{background:#eaf8ef;border-color:#addcbe}}.health-degraded{{background:#fff7e6;border-color:#f0cf8a}}.health-stale,.health-failing{{background:#fdecec;border-color:#efb1b1}}.health-idle{{background:#f4f6fa}}
+.mini-stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0}}
+.mini-stats div{{border:1px solid var(--line);border-radius:9px;padding:10px;background:#fafbfe}}
+.mini-stats span{{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em}}.mini-stats b{{font-size:20px}}
+.failing-list,.recommendations{{padding-left:18px;color:var(--muted);font-size:12px;margin:10px 0}}.failing-list li,.recommendations li{{margin:6px 0}}
+.weekly-panel h3{{font-size:14px;margin:14px 0 4px}}
 .scan-panel{{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #cdd9ff;border-radius:12px;padding:18px;margin:18px 0}}
 .scan-panel h2{{margin:0;font-size:17px}}.scan-panel button:disabled{{opacity:.55;cursor:not-allowed}}.scan-output{{margin:-6px 0 18px}}.scan-output pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#101827;color:#e5edf8;padding:12px;border-radius:8px;font-size:12px}}.scan-panel p{{margin:4px 0 0;color:var(--muted);font-size:12px}}
 .shortlist-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}}
@@ -289,6 +385,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 </style></head><body>
 <header><h1>My Job Tracker</h1><p>Private application pipeline · data stays in your local SQLite database</p></header>
 <main>
+{health_banner}
 <section class="stats">
 <div class="stat"><span>Saved vacancies</span><strong>{len(all_jobs)}</strong></div>
 <div class="stat"><span>Strong matches</span><strong>{strong_count}</strong></div>
@@ -304,6 +401,8 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
   <a class="button secondary" href="https://github.com/dev-abhishekanand/my-job-discovery/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
 </section>
 <section class="panel scan-output"><h2>Latest scan output</h2><pre>{esc(scan_log or "No scanner output yet.")}</pre></section>
+{scan_health_panel}
+{weekly_panel}
 {gmail_panel}
 <section class="panel daily-shortlist">
 <h2>Today's priority shortlist</h2>
@@ -333,6 +432,7 @@ td:first-child{{min-width:190px}}td:nth-child(4){{width:330px}}small{{display:bl
 ) or '<tr><td colspan="5" class="empty">No applications recorded yet. After submitting a job, change its status to Applied in the jobs list.</td></tr>'}
 </tbody></table></div>
 </section>
+{outreach_panel}
 <div class="lower">
 <section class="panel"><h2>Follow-ups due / coming up (14 days)</h2>
 {''.join(f'<p><b>{esc(item["company"])} — {esc(item["title"])}</b><small>{esc(item.get("follow_up_date") or "")} · {esc(item.get("application_status") or "")}</small><a href="{safe_link(item["job_url"])}" target="_blank" rel="noopener noreferrer">Open job ↗</a></p>' for item in follow_ups) or '<p class="notice">No follow-ups due in the next 14 days.</p>'}
@@ -385,6 +485,15 @@ def create_handler(tracker, token):
                 output = PROJECT_ROOT / "data" / "applications.csv"
                 tracker.export_applications_csv(output)
                 self._send(output.read_bytes(), content_type="text/csv; charset=utf-8", download_name="applications.csv")
+                return
+            if parsed.path == "/weekly-report":
+                report = build_weekly_report(tracker)
+                markdown = render_markdown(report)
+                self._send(
+                    markdown,
+                    content_type="text/markdown; charset=utf-8",
+                    download_name=f"weekly-{report['window']['end']}.md",
+                )
                 return
             if parsed.path != "/":
                 self._send("Not found", 404)
@@ -461,6 +570,11 @@ def create_handler(tracker, token):
                 elif self.path == "/gmail-ignore":
                     if not GmailStore(tracker.db_path).set_review_status(value("message_id"), "ignored"):
                         raise ValueError("This Gmail item is no longer pending review.")
+                elif self.path == "/outreach-sent":
+                    tracker.record_outreach_sent(
+                        value("outreach_id"),
+                        message="",
+                    )
                 elif self.path == "/gmail-approve":
                     gmail_store = GmailStore(tracker.db_path)
                     message_id = value("message_id")

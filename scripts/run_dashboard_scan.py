@@ -9,6 +9,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.scan_monitor import LOG_PATH, STATUS_PATH
+from tracking.scan_health import (
+    append_alert,
+    evaluate_scan_health,
+    format_health_line,
+    write_health_snapshot,
+)
+from tracking.store import JobTracker
 
 
 def now():
@@ -65,12 +72,25 @@ def main():
             if exit_code == 0
             else f"Scan failed with exit code {exit_code}. Review the output below."
         )
+
+        tracker = JobTracker()
+        runs = tracker.recent_scan_runs(10)
+        health = evaluate_scan_health(
+            runs, failures=tracker.recent_scan_failures(50)
+        )
+        write_health_snapshot(health)
+        if health.get("alert"):
+            append_alert(health)
+        message = f"{message} {format_health_line(health)}"
+
         write_status(
             state=state,
             pid=None,
             finished_at=now(),
             exit_code=exit_code,
             message=message,
+            last_scan=runs[0] if runs else None,
+            health=health,
         )
         print("\n" + message, flush=True)
         return exit_code

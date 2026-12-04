@@ -22,10 +22,42 @@ from discovery.teamtailor import fetch_jobs as fetch_teamtailor_jobs
 from discovery.jibe import fetch_jobs as fetch_jibe_jobs
 from discovery.phenom import fetch_jobs as fetch_phenom_jobs
 from discovery.deduplicator import deduplicate_jobs
+from discovery.retry import fetch_with_retry
 from matching.scorer import calculate_job_score
 from matching.freshness import filter_fresh_jobs
 from matching.region import filter_jobs_by_region
 from tracking.store import JobTracker, DEFAULT_DB_PATH
+
+DEFAULT_SCAN_SETTINGS = {
+    "retry_attempts": 3,
+    "retry_base_delay_seconds": 2.0,
+    "retry_max_delay_seconds": 30.0,
+}
+
+
+def load_scan_settings(project_root=PROJECT_ROOT):
+    """Load optional retry settings, falling back to safe defaults."""
+    settings = dict(DEFAULT_SCAN_SETTINGS)
+    path = project_root / "config" / "scan.json"
+    if path.is_file():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            payload = {}
+        if isinstance(payload, dict):
+            for key in settings:
+                if key in payload:
+                    settings[key] = payload[key]
+    try:
+        settings["retry_attempts"] = max(1, min(int(settings["retry_attempts"]), 6))
+    except (TypeError, ValueError):
+        settings["retry_attempts"] = DEFAULT_SCAN_SETTINGS["retry_attempts"]
+    for key in ("retry_base_delay_seconds", "retry_max_delay_seconds"):
+        try:
+            settings[key] = max(0.0, float(settings[key]))
+        except (TypeError, ValueError):
+            settings[key] = DEFAULT_SCAN_SETTINGS[key]
+    return settings
 
 
 def fetch_company_jobs(company):
@@ -98,6 +130,9 @@ def main():
     company_counts = {}
     ats_counts = Counter()
     fetch_failures = []
+    fetch_failure_details = []
+    scan_settings = load_scan_settings()
+    retry_attempts = int(scan_settings["retry_attempts"])
 
     print("\n========== FETCHING COMPANY JOBS ==========")
     for company in active_companies:
@@ -105,16 +140,46 @@ def main():
         ats = company["ats"].strip().lower()
         print(f"\nFetching: {name} ({ats.title()})")
 
+        attempt_state = {"attempts": 1}
+
+        def on_retry(error, next_attempt, delay, company_name=name):
+            attempt_state["attempts"] = next_attempt
+            print(
+                f"  RETRY {next_attempt}/{retry_attempts} in {delay:.1f}s "
+                f"for {company_name}: {error}"
+            )
+
         try:
-            jobs = fetch_company_jobs(company)
+            jobs = fetch_with_retry(
+                lambda selected=company: fetch_company_jobs(selected),
+                attempts=retry_attempts,
+                base_delay=scan_settings["retry_base_delay_seconds"],
+                max_delay=scan_settings["retry_max_delay_seconds"],
+                on_retry=on_retry,
+            )
             all_jobs.extend(jobs)
             company_counts[name] = len(jobs)
             ats_counts[ats] += len(jobs)
-            print(f"Jobs fetched: {len(jobs)}")
+            if attempt_state["attempts"] > 1:
+                print(
+                    f"Jobs fetched after {attempt_state['attempts']} attempts: "
+                    f"{len(jobs)}"
+                )
+            else:
+                print(f"Jobs fetched: {len(jobs)}")
         except Exception as error:
-            print(f"FETCH FAILED: {error}")
+            print(
+                f"FETCH FAILED after {attempt_state['attempts']} attempt(s): "
+                f"{error}"
+            )
             company_counts[name] = 0
             fetch_failures.append(name)
+            fetch_failure_details.append({
+                "company": name,
+                "ats": ats,
+                "error": str(error),
+                "attempts": attempt_state["attempts"],
+            })
 
     if not all_jobs and fetch_failures:
         print("\nNo jobs were returned and at least one company fetch failed.")
@@ -147,6 +212,7 @@ def main():
         companies_scanned=len(company_counts),
         fetch_failures=len(fetch_failures),
         fetched_jobs=len(all_jobs),
+        fetch_failure_details=fetch_failure_details,
     )
     print("\n========== PERSISTENT TRACKER ==========")
     print(f"Database: {DEFAULT_DB_PATH}")
@@ -203,8 +269,14 @@ def main():
 
     if fetch_failures:
         print("\nCompanies with fetch failures:")
+        details_by_company = {
+            item["company"]: item for item in fetch_failure_details
+        }
         for name in fetch_failures:
-            print(f"- {name}")
+            detail = details_by_company.get(name, {})
+            attempts = detail.get("attempts", 1)
+            error = detail.get("error", "unknown error")
+            print(f"- {name} ({attempts} attempt(s)): {error}")
 
     rejection_counts = Counter()
     for item in results["rejected"]:
@@ -275,6 +347,14 @@ def main():
             print(f"  Reason: {reasons}")
             print(f"  URL: {job['job_url']}")
 
+    if not all_jobs and fetch_failures:
+        print(
+            "\nSCAN FAILED: no jobs were fetched and at least one company "
+            "failed. Check the failure details above and the scan health panel."
+        )
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

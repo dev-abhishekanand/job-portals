@@ -1,0 +1,5 @@
+{
+  "retry_attempts": 3,
+  "retry_base_delay_seconds": 2.0,
+  "retry_max_delay_seconds": 30.0
+}

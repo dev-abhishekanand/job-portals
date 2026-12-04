@@ -21,6 +21,21 @@ APPLICATION_STATUSES = (
     "withdrawn",
 )
 
+OUTREACH_STAGES = ("initial", "follow_up_1", "follow_up_2", "final")
+OUTREACH_NEXT_STAGE = {
+    "initial": "follow_up_1",
+    "follow_up_1": "follow_up_2",
+    "follow_up_2": "final",
+    "final": None,
+}
+OUTREACH_FOLLOW_UP_DAYS = {
+    "initial": 3,
+    "follow_up_1": 4,
+    "follow_up_2": 7,
+}
+OUTREACH_STATUSES = ("active", "replied", "closed", "paused")
+
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -166,6 +181,52 @@ class JobTracker:
                 );
                 CREATE INDEX IF NOT EXISTS idx_application_events_identity
                     ON application_events(identity_key, changed_at);
+
+                CREATE TABLE IF NOT EXISTS scan_failures (
+                    scan_id TEXT NOT NULL,
+                    company TEXT NOT NULL,
+                    ats TEXT NOT NULL DEFAULT '',
+                    error TEXT NOT NULL DEFAULT '',
+                    attempts INTEGER NOT NULL DEFAULT 1,
+                    PRIMARY KEY(scan_id, company),
+                    FOREIGN KEY(scan_id) REFERENCES scan_runs(scan_id)
+                        ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_scan_failures_scan
+                    ON scan_failures(scan_id);
+
+                CREATE TABLE IF NOT EXISTS outreach_contacts (
+                    outreach_id TEXT PRIMARY KEY,
+                    identity_key TEXT NOT NULL,
+                    contact_name TEXT NOT NULL DEFAULT '',
+                    contact_role TEXT NOT NULL DEFAULT '',
+                    contact_url TEXT NOT NULL DEFAULT '',
+                    channel TEXT NOT NULL DEFAULT 'linkedin_message',
+                    stage TEXT NOT NULL DEFAULT 'initial',
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at TEXT NOT NULL,
+                    next_follow_up TEXT,
+                    notes TEXT NOT NULL DEFAULT '',
+                    FOREIGN KEY(identity_key) REFERENCES jobs(identity_key)
+                        ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_outreach_status_due
+                    ON outreach_contacts(status, next_follow_up);
+                CREATE INDEX IF NOT EXISTS idx_outreach_identity
+                    ON outreach_contacts(identity_key);
+
+                CREATE TABLE IF NOT EXISTS outreach_events (
+                    event_id TEXT PRIMARY KEY,
+                    outreach_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    channel TEXT NOT NULL DEFAULT '',
+                    message TEXT NOT NULL DEFAULT '',
+                    sent_at TEXT NOT NULL,
+                    FOREIGN KEY(outreach_id) REFERENCES outreach_contacts(outreach_id)
+                        ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_outreach_events_contact
+                    ON outreach_events(outreach_id, sent_at);
             """)
             columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
@@ -259,6 +320,7 @@ class JobTracker:
         companies_scanned: int,
         fetch_failures: int,
         fetched_jobs: int,
+        fetch_failure_details: list[dict] | None = None,
     ) -> dict:
         scan_id = str(uuid4())
         started_at = utc_now()
@@ -266,7 +328,12 @@ class JobTracker:
         new_jobs = []
         skipped_jobs = 0
         unique_count = len(scored_jobs)
-        scan_status = "partial" if fetch_failures else "success"
+        if fetch_failures and not fetched_jobs and companies_scanned:
+            scan_status = "failed"
+        elif fetch_failures:
+            scan_status = "partial"
+        else:
+            scan_status = "success"
 
         with self._connection() as connection:
             connection.execute("BEGIN")
@@ -283,6 +350,27 @@ class JobTracker:
                     fetch_failures, fetched_jobs, unique_count, scan_status,
                 ),
             )
+
+            for failure in fetch_failure_details or []:
+                if not isinstance(failure, dict):
+                    continue
+                company = str(failure.get("company") or "").strip()
+                if not company:
+                    continue
+                connection.execute(
+                    """
+                    INSERT OR REPLACE INTO scan_failures (
+                        scan_id, company, ats, error, attempts
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        scan_id,
+                        company,
+                        str(failure.get("ats") or ""),
+                        str(failure.get("error") or ""),
+                        max(1, int(failure.get("attempts") or 1)),
+                    ),
+                )
 
             for item in scored_jobs:
                 job = item["job"]
@@ -667,13 +755,244 @@ class JobTracker:
         """Return the latest discovery runs for dashboard reporting."""
         with self._connection() as connection:
             rows = connection.execute(
-                """SELECT started_at, completed_at, companies_scanned,
+                """SELECT scan_id, started_at, completed_at, companies_scanned,
                           fetch_failures, fetched_jobs, unique_jobs, new_jobs,
                           skipped_jobs, scan_status
                    FROM scan_runs
                    ORDER BY completed_at DESC
                    LIMIT ?""",
                 (max(1, min(int(limit), 100)),),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def recent_scan_failures(self, limit: int = 50) -> list[dict]:
+        """Return per-company fetch failures for recent scans, newest first."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT f.scan_id, f.company, f.ats, f.error, f.attempts,
+                          r.completed_at
+                   FROM scan_failures f
+                   JOIN scan_runs r ON r.scan_id = f.scan_id
+                   ORDER BY r.completed_at DESC, f.company ASC
+                   LIMIT ?""",
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_job(self, job_url: str) -> dict | None:
+        """Look up one saved job by its application URL."""
+        normalized = normalize_url(job_url)
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM jobs WHERE job_url = ? OR job_url = ? LIMIT 1",
+                (normalized, str(job_url).strip()),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def add_outreach(
+        self,
+        job_url: str,
+        *,
+        contact_name: str = "",
+        contact_role: str = "",
+        contact_url: str = "",
+        channel: str = "linkedin_message",
+        stage: str = "initial",
+        next_follow_up: str | None = None,
+        notes: str = "",
+    ) -> dict:
+        """Create a referral/outreach thread for a tracked job."""
+        if stage not in OUTREACH_STAGES:
+            raise ValueError(
+                f"Invalid outreach stage. Choose one of: {', '.join(OUTREACH_STAGES)}"
+            )
+        job = self.get_job(job_url)
+        if job is None:
+            raise ValueError("Add the job to the tracker before creating outreach.")
+
+        outreach_id = str(uuid4())
+        created_at = utc_now()
+        due = next_follow_up or datetime.now().date().isoformat()
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO outreach_contacts (
+                        outreach_id, identity_key, contact_name, contact_role,
+                        contact_url, channel, stage, status, created_at,
+                        next_follow_up, notes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)""",
+                (
+                    outreach_id, job["identity_key"], contact_name.strip(),
+                    contact_role.strip(), contact_url.strip(), channel, stage,
+                    created_at, due, notes,
+                ),
+            )
+        return self.get_outreach(outreach_id)
+
+    def get_outreach(self, outreach_id: str) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT o.*, j.company, j.title, j.job_url, j.location
+                   FROM outreach_contacts o
+                   JOIN jobs j ON j.identity_key = o.identity_key
+                   WHERE o.outreach_id = ?""",
+                (str(outreach_id),),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_outreach(
+        self,
+        status: str | None = None,
+        limit: int = 100,
+    ) -> list[dict]:
+        query = """SELECT o.*, j.company, j.title, j.job_url, j.location
+                   FROM outreach_contacts o
+                   JOIN jobs j ON j.identity_key = o.identity_key"""
+        params = []
+        if status:
+            if status not in OUTREACH_STATUSES:
+                raise ValueError(f"Invalid outreach status: {status}")
+            query += " WHERE o.status = ?"
+            params.append(status)
+        query += """ ORDER BY CASE o.status
+                        WHEN 'active' THEN 0
+                        WHEN 'paused' THEN 1
+                        WHEN 'replied' THEN 2
+                        ELSE 3
+                    END, COALESCE(o.next_follow_up, '9999-12-31'),
+                    o.created_at DESC
+                    LIMIT ?"""
+        params.append(max(1, min(int(limit), 1000)))
+        with self._connection() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def due_outreach(self, days: int = 7, on_date: str | None = None) -> list[dict]:
+        """Active outreach due on or before today + ``days``."""
+        base = datetime.fromisoformat(on_date) if on_date else datetime.now()
+        end_date = (base.date() + timedelta(days=max(0, int(days)))).isoformat()
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT o.*, j.company, j.title, j.job_url, j.location
+                   FROM outreach_contacts o
+                   JOIN jobs j ON j.identity_key = o.identity_key
+                   WHERE o.status = 'active'
+                     AND o.next_follow_up IS NOT NULL
+                     AND o.next_follow_up <= ?
+                   ORDER BY o.next_follow_up ASC, o.created_at ASC
+                   LIMIT 100""",
+                (end_date,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def record_outreach_sent(
+        self,
+        outreach_id: str,
+        *,
+        message: str = "",
+        channel: str | None = None,
+        sent_at: str | None = None,
+    ) -> dict:
+        """Log the current stage as sent and schedule the next follow-up."""
+        contact = self.get_outreach(outreach_id)
+        if contact is None:
+            raise ValueError("Outreach contact not found.")
+        if contact["status"] != "active":
+            raise ValueError("Only active outreach threads can be marked as sent.")
+
+        stage = contact["stage"]
+        sent_date = (
+            datetime.fromisoformat(sent_at).date()
+            if sent_at else datetime.now().date()
+        )
+        next_stage = OUTREACH_NEXT_STAGE.get(stage)
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO outreach_events (
+                        event_id, outreach_id, stage, channel, message, sent_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    str(uuid4()), outreach_id, stage,
+                    channel or contact["channel"], message,
+                    sent_date.isoformat(),
+                ),
+            )
+            if next_stage is None:
+                connection.execute(
+                    """UPDATE outreach_contacts
+                       SET status = 'closed', next_follow_up = NULL,
+                           stage = 'final'
+                       WHERE outreach_id = ?""",
+                    (outreach_id,),
+                )
+            else:
+                due = (
+                    sent_date + timedelta(days=OUTREACH_FOLLOW_UP_DAYS[stage])
+                ).isoformat()
+                connection.execute(
+                    """UPDATE outreach_contacts
+                       SET stage = ?, next_follow_up = ?, status = 'active'
+                       WHERE outreach_id = ?""",
+                    (next_stage, due, outreach_id),
+                )
+        return {
+            "outreach_id": outreach_id,
+            "sent_stage": stage,
+            "next_stage": next_stage,
+            "next_follow_up": (
+                None if next_stage is None else due
+            ),
+            "status": "closed" if next_stage is None else "active",
+        }
+
+    def close_outreach(self, outreach_id: str, status: str = "replied") -> bool:
+        if status not in ("replied", "closed", "paused"):
+            raise ValueError("Status must be replied, closed or paused.")
+        with self._connection() as connection:
+            cursor = connection.execute(
+                """UPDATE outreach_contacts
+                   SET status = ?, next_follow_up = NULL
+                   WHERE outreach_id = ?""",
+                (status, str(outreach_id)),
+            )
+        return cursor.rowcount > 0
+
+    def outreach_history(self, outreach_id: str) -> list[dict]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT stage, channel, message, sent_at
+                   FROM outreach_events
+                   WHERE outreach_id = ?
+                   ORDER BY sent_at ASC, rowid ASC""",
+                (str(outreach_id),),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def application_events_between(self, start_iso: str, end_iso: str) -> list[dict]:
+        """Application status events inside an ISO timestamp window."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT e.identity_key, e.status, e.changed_at, e.applied_at,
+                          j.company, j.title, j.source, j.job_url
+                   FROM application_events e
+                   JOIN jobs j ON j.identity_key = e.identity_key
+                   WHERE e.changed_at >= ? AND e.changed_at < ?
+                   ORDER BY e.changed_at ASC""",
+                (start_iso, end_iso),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def outreach_events_between(self, start_iso: str, end_iso: str) -> list[dict]:
+        """Outreach messages sent inside a date window (YYYY-MM-DD bounds)."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT o.outreach_id, o.contact_name, o.channel,
+                          e.stage, e.sent_at, j.company, j.title
+                   FROM outreach_events e
+                   JOIN outreach_contacts o ON o.outreach_id = e.outreach_id
+                   JOIN jobs j ON j.identity_key = o.identity_key
+                   WHERE e.sent_at >= ? AND e.sent_at < ?
+                   ORDER BY e.sent_at ASC""",
+                (start_iso, end_iso),
             ).fetchall()
         return [dict(row) for row in rows]
 
