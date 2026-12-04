@@ -53,3 +53,20 @@ data/*.csv
 data/*_status.json
 data/browser_profiles/
 data/reports/
+
+# Personal resumes and profile at the repo root (local only)
+/Abhishek_Anand_Resume.pdf
+/Abhishek_Anand_Frontend_Resume.pdf
+/resume_1page.html
+/resume_optimized.html
+/resume_optimized.md
+/profile.md
+
+# Personal job-search runtime data at the repo root (local only)
+/action_queue.json
+/applied_jobs.json
+/closed_jobs.json
+/followup_queue.json
+/last_run_state.json
+/naukri_plan.json
+/posts_queue.json
