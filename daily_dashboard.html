@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abhishek Anand — One-Click Daily Action Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.5rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-val { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+    .stat-lbl { font-size: 0.82rem; color: var(--muted); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    button, .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s;
+    }
+    button:hover, .btn:hover { opacity: 0.88; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-amber { background: var(--amber); color: #1c1917; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-ghost { background: #334155; color: var(--text); }
+    section { margin-bottom: 28px; }
+    h2 { font-size: 1.15rem; margin-bottom: 12px; color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card.done { opacity: 0.55; border-color: var(--green); }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0ea5e933;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .card-title { font-weight: 700; font-size: 1rem; }
+    .card-meta { color: var(--muted); font-size: 0.85rem; }
+    .pitch-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: #0f172a88; color: var(--muted); font-weight: 600; }
+    a { color: var(--accent); }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--green);
+      color: #052e16;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>One-Click Daily Action Dashboard</h1>
+        <div class="sub">Abhishek Anand &bull; React.js / Next.js / TypeScript &bull; Immediate Joiner (0 Days Notice)</div>
+      </div>
+      <div class="sub" id="updated-at">Loading...</div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-val" id="stat-applied">0</div><div class="stat-lbl">Jobs Applied</div></div>
+      <div class="stat"><div class="stat-val" id="stat-pending">0</div><div class="stat-lbl">Pending Manual Actions</div></div>
+      <div class="stat"><div class="stat-val" id="stat-posts">0</div><div class="stat-lbl">Posts Published / 7</div></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn-primary" onclick="runCmd('open_naukri')">1-Click Naukri Profile Bump</button>
+      <button class="btn-primary" onclick="runCmd('open_linkedin_posts')">Search LinkedIn Hiring Posts</button>
+      <button class="btn-ghost" onclick="runCmd('open_linkedin_settings')">LinkedIn Resume Settings</button>
+      <button class="btn-purple" onclick="runCmd('git_sync')">Sync &amp; Push to GitHub (CMD)</button>
+    </div>
+
+    <section>
+      <h2>Manual Outreach &amp; Apply Queue (One-Click Actions)</h2>
+      <div class="grid" id="action-queue"></div>
+    </section>
+
+    <section>
+      <h2>7-Day Niche LinkedIn Posts Queue</h2>
+      <div class="grid" id="posts-queue"></div>
+    </section>
+
+    <section>
+      <h2>Applied Jobs Tracker</h2>
+      <table>
+        <thead>
+          <tr><th>Portal</th><th>Role</th><th>Company</th><th>Location</th><th>Status</th><th>Date</th><th>Link</th></tr>
+        </thead>
+        <tbody id="applied-table"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => (t.style.display = "none"), 2000);
+    }
+
+    async function copyText(text) {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied to clipboard!");
+    }
+
+    async function runCmd(command) {
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command })
+      });
+      const data = await res.json();
+      showToast(data.ok ? `Launched: ${command}` : `Error: ${data.error}`);
+    }
+
+    async function toggleItem(id) {
+      await fetch("/api/queue/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      loadState();
+    }
+
+    async function loadState() {
+      const res = await fetch("/api/state");
+      const state = await res.json();
+
+      document.getElementById("updated-at").textContent = `Last synced: ${state.updated_at}`;
+      document.getElementById("stat-applied").textContent = state.applied_jobs.length;
+      document.getElementById("stat-pending").textContent = state.action_queue.filter(i => !i.done).length;
+      const pubCount = state.posts_queue.filter(p => p.status === "published").length;
+      document.getElementById("stat-posts").textContent = `${pubCount} / ${state.posts_queue.length}`;
+
+      const queueEl = document.getElementById("action-queue");
+      queueEl.innerHTML = state.action_queue.length === 0
+        ? `<div class="sub">No pending manual items right now.</div>`
+        : state.action_queue.map(item => `
+          <div class="card ${item.done ? "done" : ""}">
+            <div>
+              <span class="badge">${item.portal} &bull; ${item.type.toUpperCase()}</span>
+              <div class="card-title">${item.title}</div>
+              <div class="card-meta">${item.company}${item.location ? " • " + item.location : ""}</div>
+            </div>
+            ${item.pitch ? `<div class="pitch-box">${item.pitch}</div>` : ""}
+            <div class="actions">
+              <a class="btn btn-primary" href="${item.url}" target="_blank">Open &amp; ${item.type === "outreach" ? "DM" : "Apply"}</a>
+              ${item.pitch ? `<button class="btn-ghost" onclick='copyText(${JSON.stringify(item.pitch)})'>Copy Pitch</button>` : ""}
+              ${item.email ? `<a class="btn btn-amber" href="mailto:${item.email}?subject=${encodeURIComponent("Application for " + item.title + " | Immediate Joiner (3.5+ Yrs React/Next.js)")}&body=${encodeURIComponent(item.pitch || "")}">Email</a>` : ""}
+              <button class="btn-green" onclick="toggleItem('${item.id}')">${item.done ? "Undo" : "Mark Done"}</button>
+            </div>
+          </div>
+        `).join("");
+
+      const postsEl = document.getElementById("posts-queue");
+      postsEl.innerHTML = state.posts_queue.map(p => `
+        <div class="card ${p.status === "published" ? "done" : ""}">
+          <div>
+            <span class="badge">Day ${p.day} &bull; ${p.status.toUpperCase()}</span>
+            <div class="card-title">${p.topic}</div>
+          </div>
+          <div class="pitch-box">${p.content}</div>
+          <div class="actions">
+            ${p.url ? `<a class="btn btn-primary" href="${p.url}" target="_blank">View Post</a>` : ""}
+            <button class="btn-ghost" onclick='copyText(${JSON.stringify(p.content)})'>Copy Post</button>
+          </div>
+        </div>
+      `).join("");
+
+      const tbody = document.getElementById("applied-table");
+      tbody.innerHTML = state.applied_jobs.map(j => `
+        <tr>
+          <td>${j.portal}</td>
+          <td>${j.title}</td>
+          <td>${j.company}</td>
+          <td>${j.location || "-"}</td>
+          <td>${j.status}</td>
+          <td>${j.date || "-"}</td>
+          <td><a href="${j.url}" target="_blank">Open</a></td>
+        </tr>
+      `).join("");
+    }
+
+    loadState();
+  </script>
+</body>
+</html>

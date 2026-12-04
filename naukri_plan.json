@@ -1,0 +1,13 @@
+{
+  "daily_target": 50,
+  "waves": [
+    { "name": "Wave 1 (Morning)", "time": "08:30", "limit": 30, "bump_profile": true },
+    { "name": "Wave 2 (Midday)", "time": "14:00", "limit": 10, "bump_profile": false },
+    { "name": "Wave 3 (Evening)", "time": "20:00", "limit": 10, "bump_profile": false }
+  ],
+  "queries": ["React", "Frontend Developer", "Full Stack Developer", "JavaScript Developer"],
+  "experience_range": "2-5",
+  "freshness_days": 3,
+  "key_skills_match": ["React", "React.js", "ReactJS", "Next.js", "TypeScript"],
+  "skip_external_company_site": true
+}

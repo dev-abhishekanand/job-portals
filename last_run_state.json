@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-03",
+  "completed": [
+    "gmail_0800"
+  ],
+  "pending_browser_waves": [
+    {
+      "id": "naukri_0830",
+      "time": "08:30",
+      "label": "Wave 1: Naukri (30) + LinkedIn + Hirist + Cutshort"
+    }
+  ],
+  "last_checked": "2026-12-03 09:44"
+}

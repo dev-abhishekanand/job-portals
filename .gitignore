@@ -9,6 +9,11 @@ __pycache__/
 venv/
 env/
 
+# Node / React dashboard
+node_modules/
+dist/
+public/data/
+
 # Personal configuration and credentials
 .env
 .env.*
