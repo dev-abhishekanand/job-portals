@@ -1,4 +1,4 @@
-# Daily Job Action Dashboard — Abhishek Anand
+# My Job Discovery — Daily Job Action Dashboard
 
 A semi-automated, one-click job search & outreach command center built with **React 19 + TypeScript + Vite**, paired with a lightweight local Python server (`server.py`) for Command Prompt execution and JSON persistence, plus automatic fallback to **GitHub Pages + `localStorage`** when accessed online.
 
